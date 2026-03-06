@@ -105,6 +105,10 @@ def scan(repo_root: str, extensions: set[str]) -> list[dict]:
 
     return all_findings
 
+def run_scan(path: str) -> list[dict]:
+    """Точка входа для внешних вызовов."""
+    return scan(repo_root=path, extensions=DEFAULT_TEXT_EXTENSIONS)
+
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(

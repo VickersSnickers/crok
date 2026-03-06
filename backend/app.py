@@ -1,5 +1,10 @@
 from flask import Flask, render_template, request, jsonify
+import sys
+import os
+sys.path.append(os.path.join(os.path.dirname(__file__), '..', 'discovery'))
 # from scanner import run_scan!!!!!!!!!!!!!!!!!!!!!
+from discovery import run_scan
+
 import datetime
 
 app = Flask(__name__)
@@ -19,7 +24,7 @@ def start_scan():
     if not path:
         return jsonify({"error": "Введите путь"}), 400
     
-    # results = run_scan(path)!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+    results = run_scan(path)
     
     # Сохраняем в историю
     scan_info = {
