@@ -4,43 +4,77 @@
     <meta charset="UTF-8">
     <title>CROC Security Pro</title>
     <style>
-        :root { --croc-green: #28a745; --croc-dark: #1b5e20; --bg: #f8fbf8; }
-        body { font-family: sans-serif; margin: 0; display: flex; height: 100vh; background: var(--bg); }
-        .sidebar { width: 250px; background: #212529; color: white; display: flex; flex-direction: column; }
-        .nav-btn { background: none; border: none; color: #ccc; padding: 15px 20px; text-align: left; cursor: pointer; width: 100%; }
-        .nav-btn.active { background: var(--croc-green); color: white; }
-        .main { flex-grow: 1; padding: 40px; overflow-y: auto; }
-        .card { background: white; padding: 25px; border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.05); margin-bottom: 20px; }
-        .btn-main { background: var(--croc-green); color: white; border: none; padding: 10px 20px; border-radius: 5px; cursor: pointer; }
-        .btn-report { background: #444; color: white; border: none; padding: 10px 20px; border-radius: 5px; cursor: pointer; }
+        :root { --croc-green: #28a745; --sidebar-dark: #212529; }
+        body { font-family: 'Segoe UI', sans-serif; margin: 0; display: flex; height: 100vh; background: #f4f7f4; }
+
+        /* Sidebar */
+        .sidebar { 
+            width: 260px; background: var(--sidebar-dark); color: white; 
+            display: flex; flex-direction: column; justify-content: space-between; 
+        }
+        .nav-group { display: flex; flex-direction: column; padding-top: 20px; }
+        .nav-btn { background: none; border: none; color: #ccc; padding: 15px 20px; text-align: left; cursor: pointer; transition: 0.3s; }
+        .nav-btn:hover, .nav-btn.active { background: var(--croc-green); color: white; }
+
+        /* Левый нижний угол: Документация */
+        .sidebar-footer { padding: 20px; border-top: 1px solid #333; background: #1a1d20; }
+        .docs-select { 
+            width: 100%; padding: 10px; background: #333; color: white; 
+            border: 1px solid var(--croc-green); border-radius: 4px; cursor: pointer;
+        }
+
+        /* Контент */
+        .main { flex-grow: 1; padding: 30px; overflow-y: auto; }
+        .card { background: white; padding: 25px; border-radius: 8px; box-shadow: 0 4px 10px rgba(0,0,0,0.05); margin-bottom: 20px; }
         .hidden { display: none !important; }
-        table { width: 100%; border-collapse: collapse; margin-top: 20px; }
-        th, td { padding: 12px; border-bottom: 1px solid #eee; text-align: left; }
+
+        /* Кнопки */
+        .btn-main { background: var(--croc-green); color: white; border: none; padding: 10px 20px; border-radius: 5px; cursor: pointer; font-weight: bold; }
+        .btn-viz { background: #007bff; margin-left: 10px; } /* Синяя кнопка для визуализации */
+
+        /* Галерея визуализации */
+        .viz-container { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 20px; margin-top: 20px; }
+        .viz-item { border: 2px solid #ddd; border-radius: 8px; overflow: hidden; background: #eee; }
+        .viz-item img { width: 100%; display: block; height: auto; }
+        .viz-item p { text-align: center; padding: 10px; margin: 0; font-weight: bold; }
     </style>
 </head>
 <body>
 
 <div class="sidebar">
-    <h2 style="padding: 20px; color: var(--croc-green);">CROC Security</h2>
-    <button class="nav-btn active" onclick="showSection('scanSection', this)">Сканирование</button>
-    <button class="nav-btn" onclick="showSection('historySection', this)">История</button>
+    <div class="nav-group">
+        <h2 style="padding: 0 20px; color: var(--croc-green);">CROC Security</h2>
+        <button class="nav-btn active" onclick="showSection('scanSection', this)">🔍 Сканирование</button>
+        <button class="nav-btn" onclick="showSection('historySection', this)">📜 История</button>
+        <button class="nav-btn" onclick="showSection('vizSection', this)">📊 Визуализация</button>
+    </div>
+
+    <div class="sidebar-footer">
+        <label style="font-size: 0.8rem; color: #888;">Справка:</label>
+        <select class="docs-select" onchange="loadDoc(this.value)">
+            <option value="" disabled selected>Документация</option>
+            <option value="algorithm.py">algorithm.py</option>
+            <option value="discovery.py">discovery.py</option>
+            <option value="app.py">app.py</option>
+        </select>
+    </div>
 </div>
 
 <div class="main">
     <div id="scanSection" class="section">
         <div class="card">
-            <h1>Анализ кода</h1>
-            <input type="text" id="pathInput" style="padding:10px; width:50%;" placeholder="Введите путь к исходной директории">
+            <h1>Анализ системы</h1>
+            <input type="text" id="pathInput" style="padding:10px; width:50%;" placeholder="Введите путь...">
             <button class="btn-main" onclick="startScan()">Начать</button>
+            <button class="btn-main btn-viz" onclick="showSection('vizSection', document.querySelectorAll('.nav-btn')[2])">Показать графики</button>
         </div>
-
         <div id="resultsCard" class="card hidden">
             <div style="display: flex; justify-content: space-between;">
                 <h3>Результаты</h3>
-                <button class="btn-report" onclick="downloadReport()">Скачать отчет (.txt)</button>
+                <button class="btn-main" style="background:#444" onclick="location.href='/api/report/export'">Экспорт</button>
             </div>
-            <table>
-                <thead><tr><th>Файл</th><th>Строка</th><th>Тип</th></tr></thead>
+            <table id="resTable" style="width:100%; border-collapse:collapse;">
+                <thead><tr style="text-align:left;"><th>Файл</th><th>Тип</th></tr></thead>
                 <tbody id="resBody"></tbody>
             </table>
         </div>
@@ -48,11 +82,22 @@
 
     <div id="vizSection" class="section hidden">
         <div class="card">
-            <h1>История</h1>
-            <table id="historyTable">
-                <thead><tr><th>Дата</th><th>Путь</th><th>Найдено</th></tr></thead>
-                <tbody id="histBody"></tbody>
-            </table>
+            <h1>Визуализация данных</h1>
+            <p>Графическое представление векторов и аномалий в коде.</p>
+            <div class="viz-container">
+                <div class="viz-item">
+                    <img src="/visualization/img_1.png" alt="Graph 1" onerror="this.src='https://via.placeholder.com/300x200?text=Image+1+Not+Found'">
+                    <p>Анализ частот</p>
+                </div>
+                <div class="viz-item">
+                    <img src="/visualization/img_2.png" alt="Graph 2" onerror="this.src='https://via.placeholder.com/300x200?text=Image+2+Not+Found'">
+                    <p>Кластеризация</p>
+                </div>
+                <div class="viz-item">
+                    <img src="/visualization/img_3.png" alt="Graph 3" onerror="this.src='https://via.placeholder.com/300x200?text=Image+3+Not+Found'">
+                    <p>Энтропия данных</p>
+                </div>
+            </div>
         </div>
     </div>
 </div>
@@ -64,14 +109,22 @@
         document.getElementById(id).classList.remove('hidden');
         document.getElementById(id).classList.remove('hidden');
         document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
-        btn.classList.add('active');
-        if(id === 'historySection') loadHistory();
+        if(btn) btn.classList.add('active');
+    }
+
+    // Загрузка документации (вывод в консоль или alert для примера)
+    function loadDoc(filename) {
+        fetch(`/api/docs/${filename}`)
+            .then(r => r.json())
+            .then(data => {
+                alert(`Файл: ${data.file}\n\n${data.content}`);
+            });
     }
 
     function startScan() {
         const path = document.getElementById('pathInput').value;
-        if(!path) return alert("Введите путь");
-
+        if(!path) return alert("Укажите путь");
+        
         fetch('/api/scan', {
             method: 'POST',
             headers: {'Content-Type': 'application/json'},
@@ -80,29 +133,13 @@
         .then(r => r.json())
         .then(r => r.json())
         .then(data => {
-            const resBody = document.getElementById('resBody');
-            resBody.innerHTML = "";
-            // ПОКАЗЫВАЕМ КАРТОЧКУ (и кнопку внутри неё)
             document.getElementById('resultsCard').classList.remove('hidden');
-            
-            data.findings.forEach(f => {
-                resBody.innerHTML += `<tr><td>${f.file}</td><td>${f.line}</td><td>${f.type}</td></tr>`;
-            });
-        });
-    }
-
-    function downloadReport() {
-        window.location.href = '/api/report/export';
-    }
-
-    function loadHistory() {
-        fetch('/api/history').then(r => r.json()).then(data => {
-            document.getElementById('histBody').innerHTML = data.map(h => 
-                `<tr><td>${h.date}</td><td>${h.path}</td><td>${h.found}</td></tr>`
-            ).join('');
+            const resBody = document.getElementById('resBody');
+            resBody.innerHTML = data.findings.map(f => `<tr><td>${f.file}</td><td>${f.type}</td></tr>`).join('');
         });
     }
 </script>
+
 </body>
 </html>
 
