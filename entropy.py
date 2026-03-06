@@ -13,7 +13,7 @@ class Eresult:
         self.scanner = FastEntropyScanner()
     
     def scan(self, path:str):
-        self.scanner.scan_file(path)
+        return self.scanner.scan_file(path)
 
 class FastEntropyScanner:
     def __init__(self, window_size=16, min_token_length=12):
