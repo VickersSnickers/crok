@@ -1,0 +1,86 @@
+# Risk Scorer — веса и правила (AGENTS.md)
+# Расчёт выполняется локально, без облачных API.
+
+# Базовый уровень риска по rule_id (от Detection Engine)
+rule_levels:
+  # Critical: прямой доступ к инфраструктуре или БД
+  ssh-private-key: Critical
+  root-password: Critical
+  aws-secret-key: Critical
+  aws-access-key: Critical
+  private-key: Critical
+  database-password: Critical
+  # High: токены доступа с правами записи
+  github-pat: High
+  github-token: High
+  stripe-live-key: High
+  stripe-secret: High
+  slack-webhook: High
+  slack-token: High
+  api-key: High
+  bearer-token: High
+  # Medium: конфигурация, staging
+  staging-key: Medium
+  internal-ip: Medium
+  config-secret: Medium
+  # Low: подозрительные строки, высокая энтропия
+  high-entropy: Low
+  base64-suspicious: Low
+  default: Medium
+
+# Множители по типу файла (повышают риск)
+file_risk_extensions:
+  - ".env"
+  - ".envrc"
+  - ".secrets"
+  - ".secret"
+file_risk_names:
+  - "config.yaml"
+  - "config.yml"
+  - "secrets.yaml"
+  - "credentials"
+  - ".aws/credentials"
+file_risk_multiplier: 1.25
+
+# Понижение риска в тестовых/примерных путях
+location_low_risk_paths:
+  - "/tests"
+  - "/test"
+  - "/examples"
+  - "/example"
+  - "/mock"
+  - "/mocks"
+  - "/fixtures"
+  - "/__tests__"
+  - "/.spec."
+  - ".test."
+  - ".spec."
+location_low_risk_multiplier: 0.5
+
+# Числовые веса уровней для расчёта risk_score (0.0–1.0)
+level_weights:
+  Critical: 1.0
+  High: 0.75
+  Medium: 0.5
+  Low: 0.25
+
+# Рекомендации по устранению по уровню риска
+remediation:
+  Critical: |
+    Критический секрет обнаружен. Немедленно:
+    1. Ротируйте ключ/пароль в источнике (AWS, БД, SSH).
+    2. Удалите секрет из кода и истории репозитория (git filter-branch / BFG).
+    3. Используйте секрет-менеджер (HashiCorp Vault, AWS Secrets Manager) и подставляйте значения в рантайме.
+  High: |
+    Токен доступа с правами записи. Рекомендуется:
+    1. Отзовите токен и создайте новый с минимальными правами.
+    2. Храните токены в переменных окружения или секрет-менеджере (Vault, Doppler).
+    3. Не коммитьте токены в репозиторий.
+  Medium: |
+    Конфигурационные или staging-данные. Рекомендуется:
+    1. Вынести в конфиг окружения или централизованное хранилище.
+    2. Для staging использовать отдельные секреты, не production.
+  Low: |
+    Подозрительная строка (высокая энтропия или паттерн). Проверьте:
+    1. Это не хеш/ID — тогда риск низкий.
+    2. Если это секрет — перенесите в безопасное хранилище.
