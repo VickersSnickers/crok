@@ -3,7 +3,7 @@ import os
 import datetime
 import io
 sys.path.append(os.path.join(os.path.dirname(__file__), '..', 'discovery'))
-from flask import Flask, render_template, request, jsonify, send_file
+from flask import Flask, render_template, request, jsonify, send_file, send_from_directory
 from discovery import run_scan
 
 app = Flask(__name__)
@@ -12,7 +12,7 @@ scan_history = []
 
 @app.route('/')
 def index():
-    return render_template('index.htmlfrom flask import Flask, render_template, request, jsonify, send_file
+    return render_template(index.html)
 # from scanner import run_scan
 import datetime
 import io
@@ -48,7 +48,7 @@ def start_scan():
     if not path:
         return jsonify({"error": "Введите путь"}), 400
     
-    # results = run_scan(path)
+    results = run_scan(path)
     
     # Сохраняем результат в историю для отчета
     scan_info = {

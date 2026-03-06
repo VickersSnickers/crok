@@ -8,6 +8,7 @@ import argparse
 import os
 import sys
 import algorithm
+from entropy import Eresult
 
 
 DEFAULT_TEXT_EXTENSIONS = {
@@ -89,14 +90,24 @@ def scan(repo_root: str, extensions: set[str]) -> list[dict]:
         total_files += 1
         print(f"  [анализ]    {rel_path}")
 
-        findings = algorithm.analyze(rel_path, content)
+        result = Eresult().scan(filepath)  # абсолютный путь — чтобы файл открылся
 
-        if findings:
-            for f in findings:
-#    {"file": "src/config.py", "line": 12, "type": "api_key", "context": "SK-1234..."}
-                print(f"    ⚠  строка {f.get('line', '?')}: "
-                      f"[{f.get('type', '?')}] {f.get('context', '')}")
-            all_findings.extend(findings)
+        if result is None:
+            continue
+
+        _, _entropies, mean_e, threshold, outliers = result  # распаковываем кортеж
+
+        if outliers:
+            for o in outliers:
+                print(f"    ⚠  строка {o['line_num']}: "
+                    f"[entropy={o['entropy']:.2f}] {o['token']}")
+                all_findings.append({
+                    "file":    rel_path,
+                    "line":    o['line_num'],
+                    "match":   o['token'],
+                    "type":    "high_entropy",
+                    "entropy": round(float(o['entropy']), 4),
+                })
 
     print("-" * 60)
     print(f"[discovery] Обработано файлов : {total_files}")
