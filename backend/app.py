@@ -2,21 +2,11 @@ import sys
 import os
 import datetime
 import io
-sys.path.append(os.path.join(os.path.dirname(__file__), '..', 'discovery'))
-from flask import Flask, render_template, request, jsonify, send_file, send_from_directory
-from discovery import run_scan
-
-app = Flask(__name__)
-
-scan_history = []
-
-@app.route('/')
-def index():
-    return render_template(index.html)
-# from scanner import run_scan
 import datetime
 import io
-import os
+sys.path.append(os.path.join(os.path.dirname(__file__), '..', 'discovery'))
+from flask import Flask, render_template, request, jsonify, send_file
+from discovery import run_scan
 
 app = Flask(__name__)
 
@@ -76,7 +66,8 @@ def export_report():
     output.write("-" * 30 + "\n")
     
     for item in last_scan['details']:
-        output.write(f"Файл: {item['file']}\nСтрока: {item['line']}\nТип: {item['type']}\nКонтекст: {item['context']}\n")
+        # output.write(f"Файл: {item['file']}\nСтрока: {item['line']}\nТип: {item['type']}\nКонтекст: {item['context']}\n")
+        output.write(f"Файл: {item['file']}\nСтрока: {item['line']}\nТип: {item['type']}\n")
         output.write("-" * 20 + "\n")
     
     # Отправляем файл
@@ -133,7 +124,8 @@ def export_report():
     output.write("-" * 30 + "\n")
     
     for item in last_scan['details']:
-        output.write(f"Файл: {item['file']}\nСтрока: {item['line']}\nТип: {item['type']}\nКонтекст: {item['context']}\n")
+        # output.write(f"Файл: {item['file']}\nСтрока: {item['line']}\nТип: {item['type']}\nКонтекст: {item['context']}\n")
+        output.write(f"Файл: {item['file']}\nСтрока: {item['line']}\nТип: {item['type']}\n")
         output.write("-" * 20 + "\n")
     
     # Отправляем файл
