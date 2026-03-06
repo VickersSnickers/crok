@@ -66,8 +66,7 @@ def export_report():
     output.write("-" * 30 + "\n")
     
     for item in last_scan['details']:
-        # output.write(f"Файл: {item['file']}\nСтрока: {item['line']}\nТип: {item['type']}\nКонтекст: {item['context']}\n")
-        output.write(f"Файл: {item['file']}\nСтрока: {item['line']}\nТип: {item['type']}\n")
+        output.write(f"Файл: {item['file']}\nСтрока: {item['line']}\nТип: {item['type']}\nКонтекст: {item['context']}\n")
         output.write("-" * 20 + "\n")
     
     # Отправляем файл
