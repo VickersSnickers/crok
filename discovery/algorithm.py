@@ -39,7 +39,7 @@ def analyze(file_path: str, content: str) -> list[dict]:
                 findings.append({
                     "file":  file_path,
                     "line":  line_num,
-                    "match": line.strip(),
+                    "context": line.strip(),
                     "type":  keyword,
                 })
 

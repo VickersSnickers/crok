@@ -93,9 +93,9 @@ def scan(repo_root: str, extensions: set[str]) -> list[dict]:
 
         if findings:
             for f in findings:
-#    {"file": "src/config.py", "line": 12, "type": "api_key", "match": "SK-1234..."}
+#    {"file": "src/config.py", "line": 12, "type": "api_key", "context": "SK-1234..."}
                 print(f"    ⚠  строка {f.get('line', '?')}: "
-                      f"[{f.get('type', '?')}] {f.get('match', '')}")
+                      f"[{f.get('type', '?')}] {f.get('context', '')}")
             all_findings.extend(findings)
 
     print("-" * 60)
