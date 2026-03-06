@@ -1,0 +1,154 @@
+"""
+Алгоритм оценки степени уязвимости (Risk Scorer).
+
+Принимает Match от Detection Engine, применяет веса из risk_rules.yaml,
+возвращает Finding для Reporter. Расчёт только локально, без облачных API.
+"""
+
+from .config import load_risk_rules
+from .models import Finding, Match, RiskLevel
+
+
+def _normalize_rule_id(rule_id: str) -> str:
+    """Приводит rule_id к виду ключа конфига (lowercase, дефисы)."""
+    return rule_id.strip().lower().replace(" ", "-").replace("_", "-")
+
+
+def _get_base_level(rule_id: str, rules: dict) -> str:
+    """Возвращает базовый уровень риска по rule_id."""
+    levels = rules.get("rule_levels") or {}
+    key = _normalize_rule_id(rule_id)
+    return levels.get(key) or levels.get("default") or "Medium"
+
+
+def _level_weight(level: str, rules: dict) -> float:
+    """Вес уровня для расчёта risk_score (0.0–1.0)."""
+    weights = rules.get("level_weights") or {}
+    return float(weights.get(level, 0.5))
+
+
+def _file_multiplier(match: Match, rules: dict) -> float:
+    """
+    Множитель по типу файла: .env, .secrets, config.yaml повышают риск.
+    """
+    meta = match.file_metadata
+    if not meta:
+        return 1.0
+    path = (meta.path or "").replace("\\", "/")
+    name = path.split("/")[-1] if "/" in path else path
+
+    ext_risk = rules.get("file_risk_extensions") or []
+    name_risk = rules.get("file_risk_names") or []
+    mult = float(rules.get("file_risk_multiplier", 1.25))
+
+    if meta.extension and meta.extension.lower() in ext_risk:
+        return mult
+    if any(part in path for part in name_risk) or name in name_risk:
+        return mult
+    return 1.0
+
+
+def _location_multiplier(match: Match, rules: dict) -> float:
+    """
+    Множитель по местоположению: /tests, /examples понижают риск.
+    """
+    meta = match.file_metadata
+    if not meta:
+        return 1.0
+    path = (meta.path or "").replace("\\", "/").lower()
+    low_paths = rules.get("location_low_risk_paths") or []
+    mult = float(rules.get("location_low_risk_multiplier", 0.5))
+
+    for segment in low_paths:
+        if segment.lower() in path:
+            return mult
+    return 1.0
+
+
+def _semantic_multiplier(match: Match, rules: dict) -> float:
+    """
+    Множитель по семантике (embedding). Локальная заглушка:
+    при отсутствии вектора возвращает 1.0.
+    При наличии ИИ-слоя: близость к «Production Credential» -> >1,
+    к «Hash/ID» -> 0 (или малый вес). Пока не реализовано — 1.0.
+    """
+    if not match.embedding_vector:
+        return 1.0
+    # TODO: при подключении эмбеддингов — сравнение с кластерами
+    # "Production Credential" -> 1.2, "Hash/ID" -> 0.0
+    return 1.0
+
+
+def _build_justification(
+    match: Match,
+    base_level: str,
+    file_mult: float,
+    loc_mult: float,
+) -> str:
+    """Формирует краткое обоснование уровня риска."""
+    parts = [f"Rule [{match.rule_id}] -> {base_level}"]
+    if file_mult > 1.0:
+        parts.append("sensitive file type")
+    if loc_mult < 1.0:
+        parts.append("test/example path (reduced)")
+    return "; ".join(parts)
+
+
+def _clamp_score(score: float) -> float:
+    return max(0.0, min(1.0, score))
+
+
+def score(match: Match, rules_path: str | None = None) -> Finding:
+    """
+    Определяет степень уязвимости для одного Match.
+
+    Args:
+        match: объект от Detection Engine (raw_match, rule_id, file_context, file_metadata, …).
+        rules_path: необязательный путь к risk_rules.yaml.
+
+    Returns:
+        Finding с risk_score (0.0–1.0), risk_level, justification, remediation_steps.
+    """
+    rules = load_risk_rules(rules_path)
+
+    base_level_str = _get_base_level(match.rule_id, rules)
+    try:
+        base_level = RiskLevel(base_level_str)
+    except ValueError:
+        base_level = RiskLevel.MEDIUM
+
+    base_weight = _level_weight(base_level_str, rules)
+    file_mult = _file_multiplier(match, rules)
+    loc_mult = _location_multiplier(match, rules)
+    sem_mult = _semantic_multiplier(match, rules)
+
+    raw_score = base_weight * file_mult * loc_mult * sem_mult
+    risk_score = _clamp_score(raw_score)
+
+    # Уровень можно оставить по базе или пересчитать по итоговому score
+    if risk_score >= 0.85:
+        risk_level = RiskLevel.CRITICAL
+    elif risk_score >= 0.6:
+        risk_level = RiskLevel.HIGH
+    elif risk_score >= 0.35:
+        risk_level = RiskLevel.MEDIUM
+    else:
+        risk_level = RiskLevel.LOW
+
+    justification = _build_justification(match, base_level_str, file_mult, loc_mult)
+    remediation = (rules.get("remediation") or {}).get(risk_level.value, "").strip()
+    if not remediation:
+        remediation = (rules.get("remediation") or {}).get("Medium", "").strip()
+
+    return Finding(
+        risk_score=risk_score,
+        risk_level=risk_level,
+        justification=justification,
+        remediation_steps=remediation,
+        match=match,
+    )
+
+
+def score_many(matches: list[Match], rules_path: str | None = None) -> list[Finding]:
+    """Оценивает список Match и возвращает список Finding."""
+    return [score(m, rules_path) for m in matches]
