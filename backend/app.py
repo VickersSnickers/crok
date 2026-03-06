@@ -1,12 +1,11 @@
-from flask import Flask, render_template, request, jsonify
-# from scanner import run_scan!!!!!!!!!!!!!!!!!!!!!
+from flask import Flask, render_template, request, jsonify, send_file
+# from scanner import run_scan
 import datetime
+import io
 
 app = Flask(__name__)
 
-# Имитация базы данных
 scan_history = []
-app_settings = {"auto_scan": False, "depth": "High"}
 
 @app.route('/')
 def index():
@@ -19,25 +18,52 @@ def start_scan():
     if not path:
         return jsonify({"error": "Введите путь"}), 400
     
-    # results = run_scan(path)!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+    # results = run_scan(path)
     
-    # Сохраняем в историю
+    # Сохраняем результат в историю для отчета
     scan_info = {
         "date": datetime.datetime.now().strftime("%Y-%m-%d %H:%M"),
         "path": path,
-        "found": len(results) if isinstance(results, list) else 0
+        "found": len(results) if isinstance(results, list) else 0,
+        "details": results # Сохраняем детали для генерации файла
     }
     scan_history.append(scan_info)
     
     return jsonify({"status": "success", "findings": results})
 
+@app.route('/api/report/export', methods=['GET'])
+def export_report():
+    if not scan_history:
+        return "Нет данных для отчета", 404
+    
+    last_scan = scan_history[-1]
+    
+    # Формируем текст файла
+    output = io.StringIO()
+    output.write(f"ОТЧЕТ КРОК ПО БЕЗОПАСНОСТИ\n")
+    output.write(f"Дата: {last_scan['date']}\n")
+    output.write(f"Путь: {last_scan['path']}\n")
+    output.write("-" * 30 + "\n")
+    
+    for item in last_scan['details']:
+        output.write(f"Файл: {item['file']}\nСтрока: {item['line']}\nТип: {item['type']}\nКонтекст: {item['context']}\n")
+        output.write("-" * 20 + "\n")
+    
+    # Отправляем файл
+    mem = io.BytesIO()
+    mem.write(output.getvalue().encode('utf-8'))
+    mem.seek(0)
+    
+    return send_file(
+        mem,
+        as_attachment=True,
+        download_name=f"croc_report.txt",
+        mimetype='text/plain'
+    )
+
 @app.route('/api/history', methods=['GET'])
 def get_history():
     return jsonify(scan_history)
-
-@app.route('/api/settings', methods=['GET'])
-def get_settings():
-    return jsonify(app_settings)
 
 if __name__ == '__main__':
     app.run(debug=True, port=5000)
