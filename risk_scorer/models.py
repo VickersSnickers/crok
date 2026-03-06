@@ -54,6 +54,41 @@ class Match:
     line: int | None = None
     type: str = ""
 
+    # Совместимость с Eresult (entropy.py): энтропия токена при создании из outlier
+    entropy: float | None = None
+
+    @classmethod
+    def from_entropy_outlier(
+        cls,
+        file_path: str,
+        line_num: int,
+        token: str,
+        entropy: float,
+        *,
+        mask_token: bool = True,
+        file_context: str = "",
+        size_bytes: int = 0,
+    ) -> "Match":
+        """
+        Создаёт Match из одного outlier Eresult / FastEntropyScanner.scan_file.
+
+        Поля Eresult: file, total_tokens, mean_entropy, zscore_cut, outliers.
+        Каждый outlier: {"line_num": int, "token": str, "entropy": float}.
+        """
+        raw = token
+        if mask_token and len(token) > 8:
+            raw = token[:4] + "***" + token[-2:] if len(token) > 10 else "***"
+        metadata = FileMetadata.from_path(file_path, size_bytes)
+        return cls(
+            raw_match=raw,
+            rule_id="high-entropy",
+            file_context=file_context,
+            file_metadata=metadata,
+            line=line_num,
+            type="high-entropy",
+            entropy=entropy,
+        )
+
     @classmethod
     def from_discovery_finding(
         cls,

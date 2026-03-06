@@ -10,6 +10,7 @@ import sys
 
 sys.path.append(os.path.join(os.path.dirname(__file__), '..'))
 from entropy import Eresult
+from risk_scorer import score_entropy_result
 
 
 DEFAULT_TEXT_EXTENSIONS = {
@@ -91,15 +92,27 @@ def scan(repo_root: str, extensions: set[str]) -> list[dict]:
         total_files += 1
         print(f"  [анализ]    {rel_path}")
 
-        _, _entropies, _mean, _threshold, outliers = Eresult().scan(filepath)
-        for o in outliers:
-            print(f"    ⚠  строка {o['line_num']}: [entropy={o['entropy']:.2f}] {o['token']}")
+        result = Eresult().scan(filepath)
+        if result is None:
+            continue
+        _, _entropies, _mean, _threshold, outliers = result
+        if not outliers:
+            continue
+
+        scored = score_entropy_result(rel_path, float(_mean), float(_threshold), outliers)
+        for o, finding in zip(outliers, scored):
+            print(f"    ⚠  строка {o['line_num']}: [{finding.risk_level.value}] "
+                  f"[entropy={o['entropy']:.2f}] {o['token']}")
             all_findings.append({
-                "file":    rel_path,
-                "line":    o['line_num'],
-                "match":   o['token'],
-                "type":    "high_entropy",
-                "entropy": round(float(o['entropy']), 4),
+                "file":              rel_path,
+                "line":              o["line_num"],
+                "match":             o["token"],
+                "type":              "high_entropy",
+                "entropy":           round(float(o["entropy"]), 4),
+                "risk_score":        finding.risk_score,
+                "risk_level":        finding.risk_level.value,
+                "justification":     finding.justification,
+                "remediation_steps": finding.remediation_steps,
             })
 
     print("-" * 60)

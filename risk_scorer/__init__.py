@@ -7,7 +7,7 @@ Risk Scorer — модуль оценки степени уязвимости (A
 """
 
 from .models import Finding, FileMetadata, Match, RiskLevel
-from .scorer import score, score_many
+from .scorer import score, score_many, score_entropy_result
 from .config import load_risk_rules, find_rules_path
 
 __all__ = [
@@ -17,6 +17,7 @@ __all__ = [
     "FileMetadata",
     "score",
     "score_many",
+    "score_entropy_result",
     "load_risk_rules",
     "find_rules_path",
 ]

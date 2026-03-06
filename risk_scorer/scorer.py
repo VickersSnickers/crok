@@ -87,6 +87,8 @@ def _build_justification(
 ) -> str:
     """Формирует краткое обоснование уровня риска."""
     parts = [f"Rule [{match.rule_id}] -> {base_level}"]
+    if match.entropy is not None:
+        parts.append(f"entropy={match.entropy:.2f}")
     if file_mult > 1.0:
         parts.append("sensitive file type")
     if loc_mult < 1.0:
@@ -152,3 +154,33 @@ def score(match: Match, rules_path: str | None = None) -> Finding:
 def score_many(matches: list[Match], rules_path: str | None = None) -> list[Finding]:
     """Оценивает список Match и возвращает список Finding."""
     return [score(m, rules_path) for m in matches]
+
+
+def score_entropy_result(
+    file_path: str,
+    mean_entropy: float,
+    zscore_cut: float,
+    outliers: list[dict],
+    rules_path: str | None = None,
+) -> list[Finding]:
+    """
+    Оценивает риски по результату энтропийного скана (совместимость с Eresult).
+
+    Принимает те же поля, что заполняются у Eresult / FastEntropyScanner.scan_file:
+    - file_path: путь к файлу (Eresult.file),
+    - mean_entropy: средняя энтропия (Eresult.mean_entropy),
+    - zscore_cut: порог по Z-score (Eresult.zscore_cut),
+    - outliers: список словарей {"line_num": int, "token": str, "entropy": float}.
+
+    Returns:
+        Список Finding по одному на каждый outlier.
+    """
+    matches: list[Match] = []
+    for o in outliers:
+        line_num = o.get("line_num", 0)
+        token = o.get("token", "")
+        entropy = o.get("entropy", 0.0)
+        matches.append(
+            Match.from_entropy_outlier(file_path, line_num, token, entropy)
+        )
+    return score_many(matches, rules_path)
