@@ -2,81 +2,56 @@
 <html lang="ru">
 <head>
     <meta charset="UTF-8">
-    <title>CROC Code Security</title>
+    <title>CROC Security</title>
     <style>
-        :root {
-            --croc-green: #28a745; /* Основной зеленый КРОК */
-            --croc-dark: #1b5e20;
-            --bg-light: #f8fbf8;
-            --sidebar-bg: #212529;
-        }
-
-        body { font-family: 'Segoe UI', sans-serif; margin: 0; display: flex; height: 100vh; background: var(--bg-light); }
-
-        /* Боковое меню с кнопками */
-        .sidebar {
-            width: 260px;
-            background: var(--sidebar-bg);
-            color: white;
-            display: flex;
-            flex-direction: column;
-            padding: 20px 0;
-        }
-
-        .sidebar h2 { padding: 0 20px; color: var(--croc-green); font-size: 1.5rem; }
-
-        .nav-btn {
-            background: none;
-            border: none;
-            color: #ccc;
-            padding: 15px 20px;
-            text-align: left;
-            font-size: 1rem;
-            cursor: pointer;
-            transition: 0.3s;
-            width: 100%;
-        }
-
-        .nav-btn:hover { background: rgba(40, 167, 69, 0.1); color: var(--croc-green); }
-        .nav-btn.active { background: var(--croc-green); color: white; border-left: 5px solid white; }
-
-        /* Контент */
+        :root { --croc-green: #28a745; --dark: #212529; }
+        body { font-family: sans-serif; margin: 0; display: flex; height: 100vh; background: #f8fbf8; }
+        .sidebar { width: 260px; background: var(--dark); color: white; display: flex; flex-direction: column; justify-content: space-between; }
+        .nav-btn { background: none; border: none; color: #ccc; padding: 15px 20px; text-align: left; width: 100%; cursor: pointer; }
+        .nav-btn.active { background: var(--croc-green); color: white; }
         .main { flex-grow: 1; padding: 40px; overflow-y: auto; }
-        .card { background: white; padding: 25px; border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.05); margin-bottom: 20px; }
-        
-        .btn-main { background: var(--croc-green); color: white; border: none; padding: 12px 25px; border-radius: 5px; cursor: pointer; font-weight: bold; }
-        .btn-main:hover { background: var(--croc-dark); }
-
-        input { padding: 12px; border: 1px solid #ddd; border-radius: 5px; width: 60%; margin-right: 10px; }
-
+        .card { background: white; padding: 25px; border-radius: 8px; box-shadow: 0 4px 10px rgba(0,0,0,0.05); margin-bottom: 20px; }
+        .btn-main { background: var(--croc-green); color: white; border: none; padding: 10px 20px; border-radius: 5px; cursor: pointer; font-weight: bold; }
+        .hidden { display: none !important; }
+        .sidebar-footer { padding: 20px; background: #1a1d20; border-top: 1px solid #333; }
+        .docs-select { width: 100%; padding: 10px; background: #333; color: var(--croc-green); border: 1px solid var(--croc-green); border-radius: 4px; }
         table { width: 100%; border-collapse: collapse; margin-top: 20px; }
-        th { background: #f1f1f1; padding: 12px; text-align: left; }
-        td { padding: 12px; border-bottom: 1px solid #eee; }
-
-        .hidden { display: none; }
-        .badge { background: #ffebeb; color: #d9534f; padding: 4px 8px; border-radius: 4px; font-size: 0.8rem; font-weight: bold; }
+        th, td { padding: 12px; border-bottom: 1px solid #eee; text-align: left; }
     </style>
 </head>
 <body>
 
 <div class="sidebar">
-    <h2>CROC Security</h2>
-    <button class="nav-btn active" onclick="showSection('scanSection', this)">🔍 Сканирование</button>
-    <button class="nav-btn" onclick="showSection('historySection', this)">📜 История</button>
-    <button class="nav-btn" onclick="showSection('settingsSection', this)">⚙️ Настройки</button>
+    <div class="nav-group">
+        <h2 style="padding: 0 20px; color: var(--croc-green);">CROC Security</h2>
+        <button class="nav-btn active" onclick="showSection('scanSection', this)">🔍 Сканирование</button>
+        <button class="nav-btn" onclick="showSection('historySection', this)">📜 История</button>
+    </div>
+
+    <div class="sidebar-footer">
+        <select class="docs-select" onchange="if(this.value) window.open(this.value, '_blank');">
+            <option value="" disabled selected>Документация</option>
+            <option value="/docs/algorithm">algorithm.py</option>
+            <option value="/docs/discovery">discovery.py</option>
+            <option value="/docs/app">app.py</option>
+        </select>
+    </div>
 </div>
 
 <div class="main">
     <div id="scanSection" class="section">
         <div class="card">
-            <h1>Анализ исходного кода</h1>
-            <input type="text" id="pathInput" placeholder="Введите локальный путь к папке">
-            <button class="btn-main" onclick="startScan()">Запустить поиск</button>
+            <h1>Сканирование кода</h1>
+            <input type="text" id="pathInput" style="padding:10px; width:50%;" placeholder="Путь к папке...">
+            <button class="btn-main" onclick="runScan()">Начать</button>
         </div>
         <div id="resultsCard" class="card hidden">
-            <h3>Найденные уязвимости</h3>
-            <table>
-                <thead><tr><th>Файл</th><th>Строка</th><th>Тип</th><th>Контент</th></tr></thead>
+            <div style="display: flex; justify-content: space-between;">
+                <h3>Найдено</h3>
+                <button class="btn-main" style="background:#444" onclick="location.href='/api/report/export'">Отчет</button>
+            </div>
+            <table id="resTable">
+                <thead><tr><th>Файл</th><th>Тип</th></tr></thead>
                 <tbody id="resBody"></tbody>
             </table>
         </div>
@@ -84,71 +59,39 @@
 
     <div id="historySection" class="section hidden">
         <div class="card">
-            <h1>История сканирований</h1>
-            <table id="historyTable">
-                <thead><tr><th>Дата</th><th>Путь</th><th>Найдено угроз</th></tr></thead>
+            <h1>История</h1>
+            <table>
+                <thead><tr><th>Дата</th><th>Путь</th><th>Найдено</th></tr></thead>
                 <tbody id="histBody"></tbody>
             </table>
-        </div>
-    </div>
-
-    <div id="settingsSection" class="section hidden">
-        <div class="card">
-            <h1>Настройки системы</h1>
-            <p><strong>Версия движка:</strong> 1.2.0-stable</p>
-            <p><strong>Локальный режим:</strong> Включен (Air-gapped)</p>
-            <button class="btn-main" onclick="alert('Настройки сохранены!')">Сохранить изменения</button>
         </div>
     </div>
 </div>
 
 <script>
-    // Переключение между разделами
-    function showSection(sectionId, btn) {
+    function showSection(id, btn) {
         document.querySelectorAll('.section').forEach(s => s.classList.add('hidden'));
-        document.getElementById(sectionId).classList.remove('hidden');
-        
+        document.getElementById(id).classList.remove('hidden');
         document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
         btn.classList.add('active');
-
-        if(sectionId === 'historySection') loadHistory();
+        if(id === 'historySection') {
+            fetch('/api/history').then(r => r.json()).then(data => {
+                document.getElementById('histBody').innerHTML = data.map(h => `<tr><td>${h.date}</td><td>${h.path}</td><td>${h.found}</td></tr>`).join('');
+            });
+        }
     }
 
-    // Загрузка истории с бэкенда
-    function loadHistory() {
-        fetch('/api/history').then(r => r.json()).then(data => {
-            const body = document.getElementById('histBody');
-            body.innerHTML = data.map(h => `<tr><td>${h.date}</td><td>${h.path}</td><td>${h.found}</td></tr>`).join('');
-        });
-    }
-
-    // Логика сканирования
-    function startScan() {
+    function runScan() {
         const path = document.getElementById('pathInput').value;
-        const resBody = document.getElementById('resBody');
-        const resCard = document.getElementById('resultsCard');
-
-        resBody.innerHTML = "<tr><td colspan='4'>Анализ...</td></tr>";
-        resCard.classList.remove('hidden');
-
         fetch('/api/scan', {
             method: 'POST',
             headers: {'Content-Type': 'application/json'},
             body: JSON.stringify({path: path})
-        })
-        .then(res => res.json())
-        .then(data => {
-            resBody.innerHTML = "";
-            if (data.findings && data.findings.length > 0) {
-                data.findings.forEach(f => {
-                    resBody.innerHTML += `<tr><td>${f.file}</td><td>${f.line}</td><td><span class="badge">${f.type}</span></td><td><code>${f.context}</code></td></tr>`;
-                });
-            } else {
-                resBody.innerHTML = "<tr><td colspan='4'>Секретов не найдено.</td></tr>";
-            }
+        }).then(r => r.json()).then(data => {
+            document.getElementById('resultsCard').classList.remove('hidden');
+            document.getElementById('resBody').innerHTML = data.findings.map(f => `<tr><td>${f.file}</td><td>${f.type}</td></tr>`).join('');
         });
     }
 </script>
-
 </body>
 </html>
