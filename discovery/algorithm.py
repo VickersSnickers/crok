@@ -5,6 +5,13 @@ algorithm.py — заглушка алгоритма анализа текста
 API-ключей, паролей, токенов и других чувствительных данных.
 """
 
+KEYWORDS = [
+    "password",
+    "secret",
+    "api_key",
+    "token",
+]
+
 
 def analyze(file_path: str, content: str) -> list[dict]:
     """
@@ -23,5 +30,17 @@ def analyze(file_path: str, content: str) -> list[dict]:
             "type":    str,   # тип секрета / находки
         }
     """
-    # TODO: реализовать поиск секретов
-    return []
+    findings = []
+
+    for line_num, line in enumerate(content.splitlines(), start=1):
+        line_lower = line.lower()
+        for keyword in KEYWORDS:
+            if keyword in line_lower:
+                findings.append({
+                    "file":  file_path,
+                    "line":  line_num,
+                    "match": line.strip(),
+                    "type":  keyword,
+                })
+
+    return findings
