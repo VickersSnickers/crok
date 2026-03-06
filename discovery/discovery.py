@@ -7,7 +7,9 @@
 import argparse
 import os
 import sys
-import algorithm
+
+sys.path.append(os.path.join(os.path.dirname(__file__), '..'))
+from entropy import Eresult
 
 
 DEFAULT_TEXT_EXTENSIONS = {
@@ -89,14 +91,16 @@ def scan(repo_root: str, extensions: set[str]) -> list[dict]:
         total_files += 1
         print(f"  [анализ]    {rel_path}")
 
-        findings = algorithm.analyze(rel_path, content)
-
-        if findings:
-            for f in findings:
-#    {"file": "src/config.py", "line": 12, "type": "api_key", "match": "SK-1234..."}
-                print(f"    ⚠  строка {f.get('line', '?')}: "
-                      f"[{f.get('type', '?')}] {f.get('match', '')}")
-            all_findings.extend(findings)
+        _, _entropies, _mean, _threshold, outliers = Eresult().scan(filepath)
+        for o in outliers:
+            print(f"    ⚠  строка {o['line_num']}: [entropy={o['entropy']:.2f}] {o['token']}")
+            all_findings.append({
+                "file":    rel_path,
+                "line":    o['line_num'],
+                "match":   o['token'],
+                "type":    "high_entropy",
+                "entropy": round(float(o['entropy']), 4),
+            })
 
     print("-" * 60)
     print(f"[discovery] Обработано файлов : {total_files}")
@@ -105,6 +109,9 @@ def scan(repo_root: str, extensions: set[str]) -> list[dict]:
 
     return all_findings
 
+def run_scan(path: str) -> list[dict]:
+    """Точка входа для внешних вызовов."""
+    return scan(repo_root=path, extensions=DEFAULT_TEXT_EXTENSIONS)
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(

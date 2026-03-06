@@ -5,10 +5,10 @@ import os
 
 class Eresult:
     def __init__(self):
-        self.file: str 
-        self.total_tokens
-        self.mean_entropy
-        self.zscore_cut
+        self.file: str = ""
+        self.total_tokens: int = 0
+        self.mean_entropy: float = 0.0
+        self.zscore_cut: float = 0.0
         self.outliers = []
         self.scanner = FastEntropyScanner()
     
@@ -75,8 +75,7 @@ class FastEntropyScanner:
                 })
 
         if len(results) < 2:
-            print("Not enough data to establish a baseline.")
-            return
+            return filepath, np.array([]), 0.0, 0.0, []
 
         # --- NumPy Vectorized Z-Score Calculation ---
         # Extract all entropies into a single NumPy array
