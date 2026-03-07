@@ -2,6 +2,9 @@
 
 **Repository secret scanner with risk assessment.** CROK scans source code for hardcoded secrets, high-entropy strings, and patterns similar to known credentials, then scores findings by risk level (Critical, High, Medium, Low).
 
+<img width="1280" height="720" alt="image" src="https://github.com/user-attachments/assets/27912987-8c03-464d-b0c8-14dd227a93e9" />
+
+
 ## Features
 
 - **Secret detection** — Finds API keys, tokens, passwords, private keys, and other sensitive patterns
