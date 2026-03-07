@@ -146,3 +146,38 @@ def _read_file_with_sliding_window(file_path, window_size=10, step=6):
 def read_embedding(file_path: str):
     for start_num, window in _read_file_with_sliding_window(file_path):
         save_chunk(filepath=file_path, text=str(window), line=start_num)
+
+
+def chunk_counts_by_file(repo_root: str) -> dict[str, int]:
+    """
+    Return chunk counts per file for points whose payload["file"] is under repo_root.
+    Uses Qdrant scroll; returns {} on error or if Qdrant is unavailable.
+    """
+    repo_root = os.path.normpath(os.path.abspath(repo_root))
+    counts: dict[str, int] = {}
+    try:
+        offset = None
+        while True:
+            result, offset = client.scroll(
+                collection_name=COLLECTION_NAME,
+                limit=200,
+                offset=offset,
+                with_payload=True,
+                with_vectors=False,
+            )
+            for point in result:
+                path = (point.payload or {}).get("file") or ""
+                path = os.path.normpath(os.path.abspath(path))
+                if not path.startswith(repo_root):
+                    continue
+                try:
+                    rel = os.path.relpath(path, repo_root)
+                except ValueError:
+                    rel = path
+                counts[rel] = counts.get(rel, 0) + 1
+            if offset is None:
+                break
+    except Exception as e:
+        logger.warning(f"chunk_counts_by_file failed: {e}")
+        return {}
+    return counts
