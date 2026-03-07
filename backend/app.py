@@ -53,6 +53,10 @@ def doc_file(file_path):
 
 
 # --- API ---
+
+
+# from internal_service import get_project_metadata
+    
 @app.route('/api/scan', methods=['POST'])
 def start_scan():
     data = request.json
@@ -145,6 +149,25 @@ def export_report():
 
     mem = io.BytesIO("\n".join(lines).encode("utf-8"))
     return send_file(mem, as_attachment=True, download_name="report.txt", mimetype="text/plain")
+
+
+@app.route('/commits')
+def show_commits():
+    project_path = request.args.get('path')
+    if not project_path:
+        return "Путь к проекту не указан", 400
+
+    # Вызов вашего внутреннего сервиса
+    # commits_data = get_commits_from_service(project_path)
+    
+    # Тестовые данные для проверки верстки
+    commits_data = [
+        {"sha": "7f8a9b1", "author": "Алексей Иванов", "date": "2023-10-27 12:45", "message": "Обновление правил фильтрации трафика"},
+        {"sha": "4c3d2e1", "author": "Мария Сидорова", "date": "2023-10-26 18:20", "message": "Исправление утечки в модуле discovery.py"},
+        {"sha": "1a2b3c4", "author": "Иван Петров", "date": "2023-10-25 09:00", "message": "Первоначальный коммит проекта"}
+    ]
+    
+    return render_template('commits.html', commits=commits_data, path=project_path)
 
 if __name__ == '__main__':
     app.run(debug=True, port=5000)
