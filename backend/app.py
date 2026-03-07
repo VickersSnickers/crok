@@ -11,7 +11,7 @@ from discovery import run_scan
 _root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 if _root not in sys.path:
     sys.path.insert(0, _root)
-from crok.git_history import analyze_repo
+from crok.git_history import analyze_repo, get_repo_root, get_commits_list
 app = Flask(__name__)
 
 scan_history = []
@@ -190,17 +190,12 @@ def show_commits():
     project_path = request.args.get('path')
     if not project_path:
         return "Путь к проекту не указан", 400
-
-    # Вызов вашего внутреннего сервиса
-    # commits_data = get_commits_from_service(project_path)
-    
-    # Тестовые данные для проверки верстки
-    commits_data = [
-        {"sha": "7f8a9b1", "author": "Алексей Иванов", "date": "2023-10-27 12:45", "message": "Обновление правил фильтрации трафика"},
-        {"sha": "4c3d2e1", "author": "Мария Сидорова", "date": "2023-10-26 18:20", "message": "Исправление утечки в модуле discovery.py"},
-        {"sha": "1a2b3c4", "author": "Иван Петров", "date": "2023-10-25 09:00", "message": "Первоначальный коммит проекта"}
-    ]
-    
+    repo_root = get_repo_root(str(Path(project_path).expanduser().resolve()))
+    if not repo_root:
+        return "Указанный путь не является git-репозиторием", 400
+    limit = request.args.get('limit', type=int, default=100)
+    limit = max(1, min(limit, 500))
+    commits_data = get_commits_list(repo_root, limit=limit)
     return render_template('commits.html', commits=commits_data, path=project_path)
 
 if __name__ == '__main__':

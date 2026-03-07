@@ -8,6 +8,44 @@ import os
 from typing import Iterator
 
 
+def get_commits_list(repo_root: str, limit: int = 100) -> list[dict]:
+    """
+    Return list of commits with sha, full_sha, author (name), date, message for UI.
+    Each item: {"sha": short_hash, "full_sha": full_hash, "author": name, "date": "YYYY-MM-DD HH:MM", "message": subject}.
+    """
+    try:
+        out = subprocess.run(
+            ["git", "log", "--first-parent", f"-n{limit}", "--format=%H%x09%h%x09%an%x09%ai%x09%s"],
+            cwd=repo_root,
+            capture_output=True,
+            text=True,
+            timeout=30,
+            check=True,
+            encoding="utf-8",
+            errors="replace",
+        )
+    except (subprocess.CalledProcessError, FileNotFoundError, subprocess.TimeoutExpired):
+        return []
+    commits = []
+    for line in out.stdout.strip().splitlines():
+        line = line.strip()
+        if not line:
+            continue
+        parts = line.split("\t", 4)
+        if len(parts) < 5:
+            continue
+        full_sha, short_sha, author, date_iso, message = parts[0], parts[1], parts[2], parts[3], parts[4]
+        date_display = date_iso[:16] if len(date_iso) >= 16 else date_iso
+        commits.append({
+            "sha": short_sha,
+            "full_sha": full_sha,
+            "author": author,
+            "date": date_display,
+            "message": message or "(no message)",
+        })
+    return commits
+
+
 def get_repo_root(path: str) -> str | None:
     """Return git repo root for path, or None if not in a repo."""
     path = os.path.abspath(path)

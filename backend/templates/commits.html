@@ -2,58 +2,117 @@
 <html lang="ru">
 <head>
     <meta charset="UTF-8">
-    <title>Коммиты проекта - CROC Security</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>История коммитов — CROK</title>
     <style>
-        :root { --croc-green: #28a745; --dark: #212529; }
-        body { font-family: 'Inter', sans-serif; margin: 0; background: #f8fbf8; padding: 40px; }
-        .container { max-width: 900px; margin: 0 auto; }
-        .card { background: white; padding: 25px; border-radius: 12px; box-shadow: 0 6px 20px rgba(0,0,0,0.06); }
-        .btn-back { display: inline-block; background: var(--dark); color: white; padding: 10px 20px; border-radius: 8px; text-decoration: none; margin-bottom: 20px; font-size: 14px; }
-        
-        .commit-item { 
-            border-bottom: 1px solid #eee; 
-            padding: 15px 0; 
-            display: flex; 
-            justify-content: space-between; 
-            align-items: center; 
+        :root {
+            --crok-green: #28a745;
+            --dark: #212529;
+            --muted: #6c757d;
+            --border: #e9ecef;
+            --bg: #f8fbf8;
+        }
+        * { box-sizing: border-box; }
+        body { font-family: 'Inter', system-ui, sans-serif; margin: 0; background: var(--bg); padding: 24px; color: var(--dark); line-height: 1.5; }
+        .container { max-width: 960px; margin: 0 auto; }
+        .btn-back {
+            display: inline-flex; align-items: center; gap: 6px;
+            background: var(--dark); color: white; padding: 10px 18px; border-radius: 8px;
+            text-decoration: none; margin-bottom: 20px; font-size: 14px; border: none; cursor: pointer;
+        }
+        .btn-back:hover { opacity: 0.9; }
+        .card {
+            background: white; border-radius: 12px; box-shadow: 0 4px 16px rgba(0,0,0,0.06);
+            overflow: hidden;
+        }
+        .card-header {
+            padding: 24px 24px 16px; border-bottom: 1px solid var(--border);
+        }
+        .card-header h1 { margin: 0 0 4px 0; font-size: 1.5rem; font-weight: 600; }
+        .card-header .path { font-size: 13px; color: var(--muted); word-break: break-all; }
+        .card-header .summary { font-size: 13px; color: var(--muted); margin-top: 8px; }
+        .commit-list { list-style: none; margin: 0; padding: 0; }
+        .commit-item {
+            display: grid;
+            grid-template-columns: auto 1fr auto;
+            gap: 16px;
+            align-items: start;
+            padding: 16px 24px;
+            border-bottom: 1px solid var(--border);
+            transition: background 0.15s;
         }
         .commit-item:last-child { border-bottom: none; }
-        
-        .commit-info { flex-grow: 1; }
-        .commit-msg { font-weight: 600; color: var(--dark); margin: 0 0 5px 0; }
-        .commit-meta { font-size: 13px; color: #6c757d; }
-        
-        .sha-badge { 
-            font-family: monospace; 
-            background: #e9ecef; 
-            padding: 4px 8px; 
-            border-radius: 4px; 
-            font-size: 12px; 
-            color: #495057; 
+        .commit-item:hover { background: #fafafa; }
+        .commit-num {
+            font-size: 12px; color: var(--muted); min-width: 2ch; padding-top: 2px;
         }
+        .commit-info { min-width: 0; }
+        .commit-msg {
+            font-weight: 500; color: var(--dark); margin: 0 0 6px 0;
+            word-break: break-word; white-space: pre-wrap;
+        }
+        .commit-meta {
+            display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px;
+            font-size: 13px; color: var(--muted);
+        }
+        .commit-meta .author { font-weight: 600; color: var(--dark); }
+        .commit-meta .date { white-space: nowrap; }
+        .commit-sha {
+            font-family: ui-monospace, monospace;
+            font-size: 12px;
+            background: var(--border);
+            color: #495057;
+            padding: 6px 10px;
+            border-radius: 6px;
+            cursor: pointer;
+            user-select: all;
+            title: "Полный хеш (клик для копирования)";
+        }
+        .commit-sha:hover { background: #dee2e6; }
+        .empty-state { padding: 48px 24px; text-align: center; color: var(--muted); }
     </style>
 </head>
 <body>
 <div class="container">
-    <a href="javascript:window.close()" class="btn-back">← Закрыть вкладку</a>
+    <a href="javascript:window.close()" class="btn-back">← Закрыть</a>
     <div class="card">
-        <h1>История изменений</h1>
-        <p style="color: #6c757d; font-size: 14px;">Проект: {{ path }}</p>
-        
-        <div class="commit-list">
+        <div class="card-header">
+            <h1>История коммитов</h1>
+            <p class="path">Репозиторий: {{ path }}</p>
+            <p class="summary">Показано коммитов: <strong>{{ commits|length }}</strong></p>
+        </div>
+        {% if commits %}
+        <ul class="commit-list">
             {% for commit in commits %}
-            <div class="commit-item">
+            <li class="commit-item">
+                <span class="commit-num">{{ loop.index }}</span>
                 <div class="commit-info">
                     <p class="commit-msg">{{ commit.message }}</p>
                     <div class="commit-meta">
-                        <b>{{ commit.author }}</b> • {{ commit.date }}
+                        <span class="author">{{ commit.author }}</span>
+                        <span class="date">{{ commit.date }}</span>
                     </div>
                 </div>
-                <div class="sha-badge">{{ commit.sha }}</div>
-            </div>
+                <code class="commit-sha" title="Полный хеш: {{ commit.full_sha | default(commit.sha) }} (клик — копировать)" data-full="{{ commit.full_sha | default('') }}">{{ commit.sha }}</code>
+            </li>
             {% endfor %}
-        </div>
+        </ul>
+        {% else %}
+        <div class="empty-state">В репозитории нет коммитов или не удалось загрузить историю.</div>
+        {% endif %}
     </div>
 </div>
+<script>
+document.querySelectorAll('.commit-sha').forEach(function(el) {
+    el.addEventListener('click', function() {
+        var full = this.getAttribute('data-full') || this.textContent.trim();
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(full).then(function() {
+                var t = el.textContent; el.textContent = 'Скопировано'; setTimeout(function() { el.textContent = t; }, 800);
+            });
+        }
+    });
+});
+</script>
 </body>
 </html>
