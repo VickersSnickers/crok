@@ -55,18 +55,13 @@ def doc_file(file_path):
 # --- API ---
 @app.route('/api/scan', methods=['POST'])
 def start_scan():
-    global last_scan_path, last_scan_files
     data = request.json
     path = data.get('path', '')
     if not path: return jsonify({"error": "No path"}), 400
-    if not os.path.isdir(path):
-        return jsonify({"error": "Path is not a directory"}), 400
     
     results = run_scan(path)
-    project_files = collect_project_files(path)
-    last_scan_path = path
-    last_scan_files = project_files
-
+    
+    # Собираем статистику рисков
     risk_summary = {
         "Critical": sum(1 for r in results if r.get("risk_level") == "Critical"),
         "High": sum(1 for r in results if r.get("risk_level") == "High"),
@@ -74,18 +69,51 @@ def start_scan():
         "Low": sum(1 for r in results if r.get("risk_level") == "Low"),
     }
 
+    # Получаем уникальный список всех просканированных файлов из результатов
+    project_files = sorted(list(set(f.get('file') for f in results if f.get('file'))))
+
     scan_history.append({
         "date": datetime.datetime.now().strftime("%Y-%m-%d %H:%M"),
         "path": path,
         "found": len(results),
         "risk_summary": risk_summary,
         "details": results,
+        "project_files": project_files
     })
-    return jsonify({"findings": results, "risk_summary": risk_summary, "project_files": project_files})
-
+    
+    return jsonify({
+        "findings": results, 
+        "risk_summary": risk_summary,
+        "project_files": project_files
+    })
 @app.route('/api/history')
 def get_history():
     return jsonify(scan_history)
+
+@app.route('/api/docs/view')
+def view_file_report():
+    file_path = request.args.get('path')
+    if not scan_history:
+        return "Сначала выполните сканирование", 404
+    
+    last_scan = scan_history[-1]
+    # Фильтруем находки только для этого файла
+    file_findings = [f for f in last_scan.get('details', []) if f.get('file') == file_path]
+    
+    # Считаем аналитику точно так же, как для всего проекта
+    file_risk_summary = {
+        "Critical": sum(1 for r in file_findings if r.get("risk_level") == "Critical"),
+        "High": sum(1 for r in file_findings if r.get("risk_level") == "High"),
+        "Medium": sum(1 for r in file_findings if r.get("risk_level") == "Medium"),
+        "Low": sum(1 for r in file_findings if r.get("risk_level") == "Low"),
+    }
+
+    return render_template('docs.html', 
+                           title=os.path.basename(file_path), 
+                           full_path=file_path,
+                           risk_summary=file_risk_summary, 
+                           findings=file_findings)
+
 
 @app.route('/api/report/export')
 def export_report():
