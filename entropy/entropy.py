@@ -87,8 +87,9 @@ class FastEntropyScanner:
         mean_e = np.mean(all_entropies)
         std_e = np.std(all_entropies)
         
-        # Dynamic threshold: Mean + 2 Standard Deviations (with a floor of 3.8)
         dynamic_threshold = float(np.maximum(mean_e + (2 * std_e), 3.8))
+        for r in results:
+            print(r["entropy"], dynamic_threshold)
         outliers = [r for r in results if r["entropy"] >= dynamic_threshold]
         return path_hint, all_entropies, float(mean_e), dynamic_threshold, outliers
 

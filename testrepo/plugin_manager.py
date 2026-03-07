@@ -137,11 +137,6 @@ def count_hooks():
     return sum(len(v) for v in HOOK_REGISTRY.values())
 
 
-# -------------------------------------------------------------------------
-# УЯЗВИМОСТИ
-# -------------------------------------------------------------------------
-
-# [Critical] exec на содержимом файла из диска — произвольный код
 def load_and_run_plugin(plugin_path):
     with open(plugin_path, 'r') as f:
         source = f.read()
