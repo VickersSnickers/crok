@@ -1,0 +1,11 @@
+# Staging configuration
+environment: staging
+staging_key: stg_abc123xyz_nonprod_key_example
+
+database:
+  host: 192.168.1.105
+  port: 5432
+  internal_ip: 10.0.0.42
+
+api:
+  config_secret: cfg_internal_nonprod_1234567890
