@@ -163,6 +163,7 @@
         <h2 style="padding: 0 20px; color: var(--croc-green); margin-bottom: 30px;">CROC Security</h2>
         <button class="nav-btn active" onclick="showSection('scanSection', this)">🔍 Сканирование</button>
         <button class="nav-btn" onclick="showSection('historySection', this)">📜 История</button>
+        <button class="nav-btn" onclick="openCommits()">🌿 Коммиты</button>
     </div>
     <div style="padding: 20px; font-size: 12px; color: #666; border-top: 1px solid #333;">
         Версия системы: 2.1.0
@@ -222,7 +223,14 @@
 </div>
 
 <script>
-    // Функция переключения разделов
+    function openCommits() {
+    const path = document.getElementById('pathInput').value;
+    if (!path) {
+        alert("Пожалуйста, сначала введите путь к проекту");
+        return;
+    }
+    window.open(`/commits?path=${encodeURIComponent(path)}`, '_blank');
+}
     function showSection(id, btn) {
         document.querySelectorAll('.section').forEach(s => s.classList.add('hidden'));
         document.getElementById(id).classList.remove('hidden');

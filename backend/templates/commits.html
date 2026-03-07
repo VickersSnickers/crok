@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>Коммиты проекта - CROC Security</title>
+    <style>
+        :root { --croc-green: #28a745; --dark: #212529; }
+        body { font-family: 'Inter', sans-serif; margin: 0; background: #f8fbf8; padding: 40px; }
+        .container { max-width: 900px; margin: 0 auto; }
+        .card { background: white; padding: 25px; border-radius: 12px; box-shadow: 0 6px 20px rgba(0,0,0,0.06); }
+        .btn-back { display: inline-block; background: var(--dark); color: white; padding: 10px 20px; border-radius: 8px; text-decoration: none; margin-bottom: 20px; font-size: 14px; }
+        
+        .commit-item { 
+            border-bottom: 1px solid #eee; 
+            padding: 15px 0; 
+            display: flex; 
+            justify-content: space-between; 
+            align-items: center; 
+        }
+        .commit-item:last-child { border-bottom: none; }
+        
+        .commit-info { flex-grow: 1; }
+        .commit-msg { font-weight: 600; color: var(--dark); margin: 0 0 5px 0; }
+        .commit-meta { font-size: 13px; color: #6c757d; }
+        
+        .sha-badge { 
+            font-family: monospace; 
+            background: #e9ecef; 
+            padding: 4px 8px; 
+            border-radius: 4px; 
+            font-size: 12px; 
+            color: #495057; 
+        }
+    </style>
+</head>
+<body>
+<div class="container">
+    <a href="javascript:window.close()" class="btn-back">← Закрыть вкладку</a>
+    <div class="card">
+        <h1>История изменений</h1>
+        <p style="color: #6c757d; font-size: 14px;">Проект: {{ path }}</p>
+        
+        <div class="commit-list">
+            {% for commit in commits %}
+            <div class="commit-item">
+                <div class="commit-info">
+                    <p class="commit-msg">{{ commit.message }}</p>
+                    <div class="commit-meta">
+                        <b>{{ commit.author }}</b> • {{ commit.date }}
+                    </div>
+                </div>
+                <div class="sha-badge">{{ commit.sha }}</div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+</body>
+</html>
