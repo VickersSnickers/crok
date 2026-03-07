@@ -20,7 +20,7 @@ def collect_project_files(root_path):
 
     files = []
     for file_path in root.rglob('*'):
-        if file_path.is_file() and not any(part.startswith('.') for part in file_path.parts):
+        if file_path.is_file() and not any(part.startswith(('.', '__pycache'))  for part in file_path.parts):
             rel_path = file_path.relative_to(root).as_posix()
             files.append(rel_path)
 
