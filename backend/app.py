@@ -1,40 +1,70 @@
-from flask import Flask, render_template, request, jsonify, send_file
+from flask import Flask, render_template, request, jsonify, send_file, abort
 import datetime
 import io
 import os
 import sys
+from pathlib import Path
 
 sys.path.append(os.path.join(os.path.dirname(__file__), '..', 'discovery'))
 from discovery import run_scan
 app = Flask(__name__)
 
 scan_history = []
+last_scan_path = None
+last_scan_files = []
+
+def collect_project_files(root_path):
+    root = Path(root_path).expanduser().resolve()
+    if not root.is_dir():
+        return []
+
+    files = []
+    for file_path in root.rglob('*'):
+        if file_path.is_file() and not any(part.startswith('.') for part in file_path.parts):
+            rel_path = file_path.relative_to(root).as_posix()
+            files.append(rel_path)
+
+    return sorted(files)
 
 @app.route('/')
 def index():
     return render_template('index.html')
 
-# Эндпоинты для страниц документации
-@app.route('/docs/algorithm')
-def doc_algorithm():
-    return render_template('docs.html', title="algorithm.py", content="Описание алгоритмов поиска и анализа.")
+@app.route('/docs/<path:file_path>')
+def doc_file(file_path):
+    if not last_scan_path:
+        abort(404, description='Scan repository first')
 
-@app.route('/docs/discovery')
-def doc_discovery():
-    return render_template('docs.html', title="discovery.py", content="Логика обнаружения путей и обхода файловой системы.")
+    repo_root = Path(last_scan_path).expanduser().resolve()
+    target = (repo_root / file_path).resolve()
 
-@app.route('/docs/app')
-def doc_app():
-    return render_template('docs.html', title="app.py", content="Документация ядра Flask-приложения и API.")
+    if repo_root not in target.parents and target != repo_root:
+        abort(400, description='Invalid path')
+    if not target.is_file() or file_path not in last_scan_files:
+        abort(404, description='File is not available in last scan')
+    try:
+        content = target.read_text(encoding='utf-8')
+    except UnicodeDecodeError:
+        content = target.read_text(encoding='utf-8', errors='replace')
+
+    return render_template('docs.html', title=file_path, content=content)
+
 
 # --- API ---
 @app.route('/api/scan', methods=['POST'])
 def start_scan():
+    global last_scan_path, last_scan_files
     data = request.json
     path = data.get('path', '')
     if not path: return jsonify({"error": "No path"}), 400
+    if not os.path.isdir(path):
+        return jsonify({"error": "Path is not a directory"}), 400
     
     results = run_scan(path)
+    project_files = collect_project_files(path)
+    last_scan_path = path
+    last_scan_files = project_files
+
     risk_summary = {
         "Critical": sum(1 for r in results if r.get("risk_level") == "Critical"),
         "High": sum(1 for r in results if r.get("risk_level") == "High"),
@@ -49,7 +79,7 @@ def start_scan():
         "risk_summary": risk_summary,
         "details": results,
     })
-    return jsonify({"findings": results, "risk_summary": risk_summary})
+    return jsonify({"findings": results, "risk_summary": risk_summary, "project_files": project_files})
 
 @app.route('/api/history')
 def get_history():

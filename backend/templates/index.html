@@ -39,11 +39,8 @@
     </div>
 
     <div class="sidebar-footer">
-        <select class="docs-select" onchange="if(this.value) window.open(this.value, '_blank');">
-            <option value="" disabled selected>Документация</option>
-            <option value="/docs/algorithm">algorithm.py</option>
-            <option value="/docs/discovery">discovery.py</option>
-            <option value="/docs/app">app.py</option>
+        <select id="docsSelect" class="docs-select" onchange="if(this.value) window.open(this.value, '_blank');">
+            <option value="" disabled selected>Документация (сначала выполните сканирование)</option>
         </select>
     </div>
 </div>
@@ -87,7 +84,36 @@
     </div>
 </div>
 
+
+
 <script>
+
+    function updateDocsSelect(files) {
+        const docsSelect = document.getElementById('docsSelect');
+        docsSelect.innerHTML = '';
+
+        const placeholder = document.createElement('option');
+        placeholder.value = '';
+        placeholder.disabled = true;
+        placeholder.selected = true;
+
+        if (!files.length) {
+            placeholder.textContent = 'Файлы не найдены';
+            docsSelect.appendChild(placeholder);
+            return;
+        }
+
+        placeholder.textContent = 'Документация';
+        docsSelect.appendChild(placeholder);
+
+        files.forEach((file) => {
+            const option = document.createElement('option');
+            option.value = `/docs/${encodeURIComponent(file).replace(/%2F/g, '/')}`;
+            option.textContent = file;
+            docsSelect.appendChild(option);
+        });
+    }
+
     function showSection(id, btn) {
         document.querySelectorAll('.section').forEach(s => s.classList.add('hidden'));
         document.getElementById(id).classList.remove('hidden');
@@ -120,7 +146,12 @@
             method: 'POST',
             headers: {'Content-Type': 'application/json'},
             body: JSON.stringify({path: path})
-        }).then(r => r.json()).then(data => {
+        }).then(async r => ({ok: r.ok, payload: await r.json()})).then(({ok, payload}) => {
+            if (!ok) {
+                throw new Error(payload.error || 'Ошибка сканирования');
+            }
+
+            const data = payload;
             document.getElementById('resultsCard').classList.remove('hidden');
 
             const summary = data.risk_summary || {};
@@ -130,9 +161,10 @@
             document.getElementById('riskLow').textContent = summary.Low || 0;
             document.getElementById('resBody').innerHTML = data.findings.map(f => 
             `<tr><td>${f.file || ''}</td><td>${f.line || ''}</td><td>${f.type || ''}</td><td>${f.risk_level || ''}</td><td>${f.risk_score || ''}</td></tr>`).join('');
+            updateDocsSelect(data.project_files || []);
             scanStatus.textContent = `Сканирование завершено. Найдено: ${(data.findings || []).length}.`;
-        }).catch(() => {
-            scanStatus.textContent = 'Ошибка при запуске сканирования. Проверьте путь и попробуйте снова.';
+        }).catch((error) => {
+            scanStatus.textContent = error.message || 'Ошибка при запуске сканирования. Проверьте путь и попробуйте снова.';
         }).finally(() => {
             scanBtn.disabled = false;
             scanBtn.textContent = 'Начать';
