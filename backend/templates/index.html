@@ -4,19 +4,29 @@
     <meta charset="UTF-8">
     <title>CROC Security</title>
     <style>
-        :root { --croc-green: #28a745; --dark: #212529; }
-        body { font-family: sans-serif; margin: 0; display: flex; height: 100vh; background: #f8fbf8; }
+        :root { --croc-green: #28a745; --dark: #212529; --muted: #6c757d; }
+        body { font-family: Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; margin: 0; display: flex; height: 100vh; background: #f8fbf8; }
         .sidebar { width: 260px; background: var(--dark); color: white; display: flex; flex-direction: column; justify-content: space-between; }
         .nav-btn { background: none; border: none; color: #ccc; padding: 15px 20px; text-align: left; width: 100%; cursor: pointer; }
         .nav-btn.active { background: var(--croc-green); color: white; }
         .main { flex-grow: 1; padding: 40px; overflow-y: auto; }
-        .card { background: white; padding: 25px; border-radius: 8px; box-shadow: 0 4px 10px rgba(0,0,0,0.05); margin-bottom: 20px; }
-        .btn-main { background: var(--croc-green); color: white; border: none; padding: 10px 20px; border-radius: 5px; cursor: pointer; font-weight: bold; }
+        .card { background: white; padding: 25px; border-radius: 12px; box-shadow: 0 6px 20px rgba(0,0,0,0.06); margin-bottom: 20px; }
+        .btn-main { background: var(--croc-green); color: white; border: none; padding: 10px 20px; border-radius: 8px; cursor: pointer; font-weight: bold; }
+        .btn-main:disabled { opacity: .65; cursor: not-allowed; }
         .hidden { display: none !important; }
         .sidebar-footer { padding: 20px; background: #1a1d20; border-top: 1px solid #333; }
         .docs-select { width: 100%; padding: 10px; background: #333; color: var(--croc-green); border: 1px solid var(--croc-green); border-radius: 4px; }
+        .risk-summary { display: grid; grid-template-columns: repeat(4, minmax(120px, 1fr)); gap: 12px; margin: 12px 0 4px; }
+        .risk-chip { border-radius: 8px; padding: 10px 12px; color: white; font-weight: bold; }
+        .risk-critical { background: #dc3545; }
+        .risk-high { background: #fd7e14; }
+        .risk-medium { background: #ffc107; color: #212529; }
+        .risk-low { background: #28a745; }
         table { width: 100%; border-collapse: collapse; margin-top: 20px; }
         th, td { padding: 12px; border-bottom: 1px solid #eee; text-align: left; }
+        .scan-controls { display: flex; gap: 12px; align-items: center; }
+        #pathInput { padding: 10px; width: 50%; border: 1px solid #ced4da; border-radius: 8px; }
+        .scan-status { margin-top: 10px; color: var(--muted); font-size: 14px; min-height: 20px; }    
     </style>
 </head>
 <body>
@@ -24,8 +34,8 @@
 <div class="sidebar">
     <div class="nav-group">
         <h2 style="padding: 0 20px; color: var(--croc-green);">CROC Security</h2>
-        <button class="nav-btn active" onclick="showSection('scanSection', this)">🔍 Сканирование</button>
-        <button class="nav-btn" onclick="showSection('historySection', this)">📜 История</button>
+        <button class="nav-btn active" onclick="showSection('scanSection', this)">Сканирование</button>
+        <button class="nav-btn" onclick="showSection('historySection', this)">История</button>
     </div>
 
     <div class="sidebar-footer">
@@ -42,16 +52,25 @@
     <div id="scanSection" class="section">
         <div class="card">
             <h1>Сканирование кода</h1>
-            <input type="text" id="pathInput" style="padding:10px; width:50%;" placeholder="Путь к папке...">
-            <button class="btn-main" onclick="runScan()">Начать</button>
+            <div class="scan-controls">
+                <input type="text" id="pathInput" placeholder="Путь к папке...">
+                <button id="scanBtn" class="btn-main" onclick="runScan()">Начать</button>
+            </div>
+            <div id="scanStatus" class="scan-status">Готов к запуску сканирования.</div>
         </div>
         <div id="resultsCard" class="card hidden">
             <div style="display: flex; justify-content: space-between;">
                 <h3>Найдено</h3>
                 <button class="btn-main" style="background:#444" onclick="location.href='/api/report/export'">Отчет</button>
             </div>
+            <div class="risk-summary">
+                <div class="risk-chip risk-critical">Critical: <span id="riskCritical">0</span></div>
+                <div class="risk-chip risk-high">High: <span id="riskHigh">0</span></div>
+                <div class="risk-chip risk-medium">Medium: <span id="riskMedium">0</span></div>
+                <div class="risk-chip risk-low">Low: <span id="riskLow">0</span></div>
+            </div>
             <table id="resTable">
-                <thead><tr><th>Файл</th><th>Тип</th></tr></thead>
+                <thead><tr><th>Файл</th><th>Строка</th><th>Тип</th><th>Риск</th><th>Score</th></tr></thead>
                 <tbody id="resBody"></tbody>
             </table>
         </div>
@@ -61,7 +80,7 @@
         <div class="card">
             <h1>История</h1>
             <table>
-                <thead><tr><th>Дата</th><th>Путь</th><th>Найдено</th></tr></thead>
+                <thead><tr><th>Дата</th><th>Путь</th><th>Найдено</th><th>Critical</th><th>High</th><th>Medium</th><th>Low</th></tr></thead>
                 <tbody id="histBody"></tbody>
             </table>
         </div>
@@ -76,20 +95,47 @@
         btn.classList.add('active');
         if(id === 'historySection') {
             fetch('/api/history').then(r => r.json()).then(data => {
-                document.getElementById('histBody').innerHTML = data.map(h => `<tr><td>${h.date}</td><td>${h.path}</td><td>${h.found}</td></tr>`).join('');
+                document.getElementById('histBody').innerHTML = data.map(h => {
+                    const rs = h.risk_summary || {};
+                    return `<tr><td>${h.date}</td><td>${h.path}</td><td>${h.found}</td><td>${rs.Critical || 0}</td><td>${rs.High || 0}</td><td>${rs.Medium || 0}</td><td>${rs.Low || 0}</td></tr>`;
+                }).join('');
             });
         }
     }
 
     function runScan() {
         const path = document.getElementById('pathInput').value;
+        const scanBtn = document.getElementById('scanBtn');
+        const scanStatus = document.getElementById('scanStatus');
+
+        if (!path.trim()) {
+            scanStatus.textContent = 'Укажите путь к папке для сканирования.';
+            return;
+        }
+
+        scanBtn.disabled = true;
+        scanBtn.textContent = 'Сканирование...';
+        scanStatus.textContent = 'Выполняется сканирование, пожалуйста подождите...';
         fetch('/api/scan', {
             method: 'POST',
             headers: {'Content-Type': 'application/json'},
             body: JSON.stringify({path: path})
         }).then(r => r.json()).then(data => {
             document.getElementById('resultsCard').classList.remove('hidden');
-            document.getElementById('resBody').innerHTML = data.findings.map(f => `<tr><td>${f.file}</td><td>${f.type}</td></tr>`).join('');
+
+            const summary = data.risk_summary || {};
+            document.getElementById('riskCritical').textContent = summary.Critical || 0;
+            document.getElementById('riskHigh').textContent = summary.High || 0;
+            document.getElementById('riskMedium').textContent = summary.Medium || 0;
+            document.getElementById('riskLow').textContent = summary.Low || 0;
+            document.getElementById('resBody').innerHTML = data.findings.map(f => 
+            `<tr><td>${f.file || ''}</td><td>${f.line || ''}</td><td>${f.type || ''}</td><td>${f.risk_level || ''}</td><td>${f.risk_score || ''}</td></tr>`).join('');
+            scanStatus.textContent = `Сканирование завершено. Найдено: ${(data.findings || []).length}.`;
+        }).catch(() => {
+            scanStatus.textContent = 'Ошибка при запуске сканирования. Проверьте путь и попробуйте снова.';
+        }).finally(() => {
+            scanBtn.disabled = false;
+            scanBtn.textContent = 'Начать';
         });
     }
 </script>

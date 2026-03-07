@@ -16,10 +16,15 @@ class Eresult:
         return self.scanner.scan_file(path)
 
 class FastEntropyScanner:
-    def __init__(self, window_size=16, min_token_length=12):
+    def __init__(self, window_size=32, min_token_length=12):
         self.window_size = window_size
         self.min_token_length = min_token_length
-        self.token_pattern = re.compile(rf'[A-Za-z0-9+/=_-]{{{self.min_token_length},}}')
+        self.patterns = [
+            re.compile(r'\b(?:[A-Za-z0-9+/]{4}){6,}(?:==|=)?\b'),       # base64
+            re.compile(r'\b[A-Za-z0-9_-]{20,}\b'),                      # url-safe base64 / tokens
+            re.compile(r'\b[a-fA-F0-9]{32,}\b'),                        # hex hashes
+            re.compile(r'\b[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-5][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}\b')
+        ]
 
     def fast_entropy(self, byte_array):
         """Calculates Shannon entropy using vectorized NumPy operations."""
@@ -64,8 +69,9 @@ class FastEntropyScanner:
         
         for line_num, line in enumerate(lines, 1):
             clean_line = line.strip()
-            tokens = self.token_pattern.findall(clean_line)
-            
+            tokens = []
+            for p in self.patterns:
+                tokens.extend(p.findall(line))
             for token in tokens:
                 max_e = self.fast_sliding_window(token)
                 results.append({
@@ -85,7 +91,7 @@ class FastEntropyScanner:
         std_e = np.std(all_entropies)
         
         # Dynamic threshold: Mean + 2 Standard Deviations (with a floor of 3.5)
-        dynamic_threshold = np.maximum(mean_e + (2 * std_e), 3.5)
+        dynamic_threshold = np.maximum(mean_e + (2 * std_e), 3.8)
 
         outliers = [r for r in results if r['entropy'] >= dynamic_threshold]
         return filepath, all_entropies, mean_e, dynamic_threshold, outliers

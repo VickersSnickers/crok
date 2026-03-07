@@ -4,6 +4,8 @@
 По умолчанию сканирует текущий каталог и обрабатывает все текстовые файлы.
 """
 
+# General_pass = 'wetgfbiuk54kh7fg5%$fvb4n35jn4kljhxgfGHJKpioUIyjtyuhJ;IOGvytHGGJP;oikjgUYTHGghj;liJGghhbf'
+
 import argparse
 import os
 import sys
