@@ -1,0 +1,686 @@
+[
+  {
+    "name": "Shell Injection via Unsanitized Input",
+    "severity": "Critical",
+    "code_snippet": "import os\nrepo = input(\"Enter repository URL: \")\nos.system(\"git clone \" + repo)",
+    "description": "The tool directly appends user-supplied repository URLs into a shell command without validation. An attacker can inject additional commands (e.g., \"; rm -rf /\") which will be executed by the OS. This allows arbitrary command execution on the host system."
+  },
+  {
+    "name": "Unsafe Dynamic Code Execution",
+    "severity": "High",
+    "code_snippet": "rule = input(\"Enter scanning rule: \")\neval(f\"result = {rule}\")\nprint(result)",
+    "description": "Using `eval` or `exec` on user-provided input (like dynamic rules) can execute unintended code. In a scanning tool, an attacker could craft input that injects malicious code, leading to arbitrary code execution. This bypasses scanner logic and can compromise the entire analysis process."
+  },
+  {
+    "name": "Regex Injection for Scanner",
+    "severity": "High",
+    "code_snippet": "pattern = input(\"Enter regex: \")\nif re.search(pattern, text):\n    print(\"Pattern found!\")",
+    "description": "Allowing user-supplied regex without sanitization can be exploited if malicious patterns are provided. A crafted regex might contain complex constructs or infinite loops, causing performance degradation or crashes. This could derail scanning or cause Denial of Service in the tool."
+  },
+  {
+    "name": "Insufficient Input Sanitization for Filenames",
+    "severity": "Medium",
+    "code_snippet": "filename = input(\"Enter filename to scan: \")\nwith open(filename, 'r') as f:\n    data = f.read()",
+    "description": "The tool opens a file path directly from user input without validation. Malicious input like file names containing wildcard or special characters could lead to unintended file reads. For example, a user could input `*.md` or `../../secret.txt`, causing disclosure of sensitive files."
+  },
+  {
+    "name": "Unvalidated User-Provided URLs",
+    "severity": "Medium",
+    "code_snippet": "url = input(\"Enter Git repo URL: \")\nresponse = requests.get(url)\nprocess(response.content)",
+    "description": "Accepting URLs without validation or sanitization can lead to various attacks. An attacker could supply a malicious URL (e.g., `http://evil.com/secret.zip`) that tricks the tool into downloading harmful payloads. This could result in malware execution or exfiltration of scanned data."
+  },
+  {
+    "name": "Path Traversal in File Access",
+    "severity": "High",
+    "code_snippet": "base_dir = \"/repos/\"\nuser_path = input(\"Enter path: \")\nopen(base_dir + user_path, 'r')",
+    "description": "Concatenating base paths with unvalidated user input can allow directory traversal. If `user_path` includes `../`, the tool could open files outside the intended directory. Attackers could read sensitive system files (e.g., `/etc/passwd`) by providing paths like `../../etc/passwd`."
+  },
+  {
+    "name": "Directory Traversal in Archive Extraction",
+    "severity": "Critical",
+    "code_snippet": "with zipfile.ZipFile('data.zip') as z:\n    for file in z.namelist():\n        z.extract(file, '/output/path/')",
+    "description": "When extracting archives, malicious zip entries can include `../` to traverse directories (Zip Slip). Without checking file paths, an attacker can overwrite critical files on the host (e.g., system or source files). This can lead to arbitrary file overwrite and code execution."
+  },
+  {
+    "name": "Filesystem Race Condition Attack",
+    "severity": "High",
+    "code_snippet": "import os\npath = input(\"Enter directory to scan: \")\nif not os.path.exists(path):\n    os.mkdir(path)\nopen(path + '/output.log', 'w')",
+    "description": "Between the existence check and directory creation, an attacker could manipulate the filesystem. A race condition here allows an attacker to create symbolic links or replace directories. This can cause the tool to write output to unintended locations (like `/etc/cron.d`) via the symlink."
+  },
+  {
+    "name": "Unrestricted File Read via Relative Paths",
+    "severity": "High",
+    "code_snippet": "file = open('../' + config_filename, 'r')",
+    "description": "Using relative paths like `../` without normalization allows reading files outside the project. A scanning tool might inadvertently read host system files if path components are not sanitized. This can expose sensitive data like host configuration or credentials."
+  },
+  {
+    "name": "Shell Injection through Subprocess",
+    "severity": "Critical",
+    "code_snippet": "import subprocess\nbranch = input(\"Enter branch name: \")\nsubprocess.run(f\"git checkout {branch}\", shell=True)",
+    "description": "Calling shell commands with `shell=True` on untrusted input can lead to command injection. For instance, inputting `main; rm -rf /` would execute the malicious part. Scanners invoking git or other tools this way could allow code execution on the scanning machine."
+  },
+  {
+    "name": "Insecure Use of subprocess without Sanitization",
+    "severity": "High",
+    "code_snippet": "import subprocess\npattern = ' '.join(args.patterns)\nsubprocess.run(['grep', pattern, filename])",
+    "description": "If user-supplied input (like regex patterns) is used directly in subprocess arguments, it can execute unintended commands. This may allow an attacker to inject options or pattern modifiers to break out of the intended command context. The scanner could invoke arbitrary utilities or access files."
+  },
+  {
+    "name": "Execution of Untrusted Scripts",
+    "severity": "High",
+    "code_snippet": "script = open('hook.sh').read()\nos.system(script)",
+    "description": "Directly executing scripts or code from scanned repositories is dangerous. A malicious repo could contain scripts (`hook.sh`) that get executed by the scanner. This leads to execution of arbitrary code on the scanner host, compromising system integrity."
+  },
+  {
+    "name": "Dangerous Use of eval in Git Hooks",
+    "severity": "High",
+    "code_snippet": "import subprocess\ndef scan():\n    hook = open('.git/hooks/pre-commit').read()\n    eval(hook)",
+    "description": "Using `eval` on repository hook scripts can execute malicious code. If a Git hook script contains attacker-controlled commands, evaluating it will run those commands. This breaks sandboxing of repository scanning and can fully compromise the scanner process."
+  },
+  {
+    "name": "Arbitrary Code Execution via Cargo Routines",
+    "severity": "Medium",
+    "code_snippet": "cmd = f\"cargo build --package {pkg_name}\"\nos.system(cmd)",
+    "description": "While building or analyzing code, if the tool invokes package-specific build commands with unsanitized input, attackers can manipulate package names. This could insert shell metacharacters and execute arbitrary shell code. Scanning scripts should avoid constructing commands this way."
+  },
+  {
+    "name": "Logging Secrets in Plaintext",
+    "severity": "High",
+    "code_snippet": "found_secret = 'API_KEY'\nlogging.info(f\"Found secret: {found_secret}\")",
+    "description": "Printing or logging discovered secrets directly (in debug/info messages) can leak credentials. CI/CD logs and log files may be accessible, leading to exposure of sensitive tokens. This undermines the scanner's purpose by broadcasting secrets to anyone with log access."
+  },
+  {
+    "name": "Embedding API Keys in Code Comments",
+    "severity": "Medium",
+    "code_snippet": "def retrieve():\n    # TODO: use real key\n    api_key = \"12345\"\n    return api_key",
+    "description": "Hardcoding or forgetting to remove placeholder secrets in code or comments can leak credentials. Even dummy keys in comments may be mistakenly trusted by developers. Scanners that fail to ignore or properly parse commented sections might falsely report or leak these values."
+  },
+  {
+    "name": "Insecure Handling of OAuth Tokens",
+    "severity": "High",
+    "code_snippet": "token = input(\"Enter GitHub OAuth token: \")\nprint(token)",
+    "description": "Accepting OAuth tokens as plain text input and printing or storing them insecurely can leak access. An attacker might trick the tool into displaying or logging valid tokens. This exposes sensitive credentials that can be misused for unauthorized access to repositories or services."
+  },
+  {
+    "name": "Storing Secrets in Publicly Accessible Files",
+    "severity": "High",
+    "code_snippet": "with open(\"report.txt\", \"w\") as f:\n    f.write(f\"Secret found: {secret}\\n\")",
+    "description": "Writing detected secrets or found tokens into files without encryption or access control is dangerous. If these files are checked into version control or served by a web interface, anyone can retrieve them. This leads to unauthorized disclosure of sensitive information."
+  },
+  {
+    "name": "Exposing Secrets Through Error Messages",
+    "severity": "Medium",
+    "code_snippet": "try:\n    process(repo)\nexcept Exception as e:\n    print(f\"Processing error for {repo}: {e}\")",
+    "description": "Including sensitive data in error outputs can inadvertently reveal secrets. If error messages contain parts of file paths or secrets (e.g., printed exception includes `repo` with token), they may be captured in logs. Attackers could exploit verbose errors to glean information."
+  },
+  {
+    "name": "Log Injection via Unescaped Characters",
+    "severity": "Medium",
+    "code_snippet": "user_msg = input(\"Enter message: \")\nlogging.info(\"User message: %s\", user_msg)",
+    "description": "Logging user-supplied content without sanitization can enable log forging. If `user_msg` contains newlines or control characters, it can break log format and inject fake entries. Attackers may insert misleading log entries or obfuscate actions by exploiting this."
+  },
+  {
+    "name": "Insufficient Log Sanitization",
+    "severity": "Medium",
+    "code_snippet": "pattern = input(\"Enter pattern: \")\nlogging.debug(f\"Searching for: {pattern}\")",
+    "description": "Using string interpolation for log messages with user input can cause mis-formatting or injection. For instance, if `pattern` includes formatting tokens, it could break logging. Additionally, including sensitive patterns in logs without masking can leak data."
+  },
+  {
+    "name": "No Log Rotation for Scanner Output",
+    "severity": "Low",
+    "code_snippet": "with open('scan.log', 'a') as f:\n    f.write(log_entry)",
+    "description": "Appending logs indefinitely without rotation or size limit can exhaust disk space. In long-running scanning, the log file may grow huge. This resource exhaustion can crash the tool or underlying system."
+  },
+  {
+    "name": "Excessive Verbose Logging",
+    "severity": "Low",
+    "code_snippet": "logging.setLevel(logging.DEBUG)\nlogging.debug(repo_content)",
+    "description": "Enabling overly detailed logging (like full content dumps) can leak sensitive project data and overwhelm logs. Attackers can scavenge secrets from verbose logs. Also, performance may suffer when handling large log volumes."
+  },
+  {
+    "name": "Logging Without Proper Permissions",
+    "severity": "Medium",
+    "code_snippet": "file_handler = logging.FileHandler('scan.log', mode='w')\nlogging.getLogger().addHandler(file_handler)",
+    "description": "Creating log files without setting restrictive permissions may expose them. If `scan.log` is world-readable by default, any user on the system can access logged secrets. The tool should ensure logs are stored securely."
+  },
+  {
+    "name": "Catastrophic Backtracking in Regex",
+    "severity": "High",
+    "code_snippet": "pattern = re.compile(r\"(a+)+$\")\npattern.search(\"a\"*10000)",
+    "description": "Using poorly constructed regex (like nested quantifiers) can cause excessive backtracking on long inputs. An attacker can craft input strings (e.g., long 'a's) that cause the regex engine to hang or use 100% CPU. This can make the scanner unresponsive (ReDoS attack)."
+  },
+  {
+    "name": "Unbounded Regex on Large Data",
+    "severity": "Medium",
+    "code_snippet": "if re.match(r\".*(password|token).*\", large_text):\n    report()",
+    "description": "Running greedy or complex regex on very large data can lead to performance issues. Without size limits or complexity checks, scanning huge files with regex can consume extreme CPU. Attackers could include massive files to slow down or crash the scanner."
+  },
+  {
+    "name": "User-Specified Regex Without Safeguards",
+    "severity": "High",
+    "code_snippet": "user_regex = input(\"Enter regex: \\n\")\nfor line in open('code.py'):\n    re.search(user_regex, line)",
+    "description": "Allowing custom regex without limiting pattern complexity is risky. A malicious user-provided regex might use backreferences or lookarounds to induce catastrophic backtracking. This can effectively launch a Denial of Service on the scanning tool."
+  },
+  {
+    "name": "ReDoS via Unanchored Patterns",
+    "severity": "Medium",
+    "code_snippet": "matches = re.findall(r\"(secretkey.+)\", content)",
+    "description": "Using unanchored or overly broad patterns (`.*` inside regex) can match more content than intended. In worst cases, regex engines try many possibilities, causing slowdowns. Attackers can exploit this by injecting large repetitive data to trigger ReDoS."
+  },
+  {
+    "name": "Regex DoS from Unicode",
+    "severity": "Medium",
+    "code_snippet": "user_input = '\\\\u{}'.format('41'*10000)\nif re.match(r\"[A-Za-z0-9]+\", user_input):\n    print(\"Match\")",
+    "description": "Certain regex patterns may have unexpected behavior with huge Unicode input. A crafted Unicode string can cause long matching times. Failing to limit input or complexity could cause the scanning engine to freeze on exotic encodings."
+  },
+  {
+    "name": "Insecure YAML Deserialization",
+    "severity": "High",
+    "code_snippet": "import yaml\nconfig = yaml.load(open('config.yaml'))",
+    "description": "Using `yaml.load()` without a safe loader on untrusted YAML can lead to code execution. Malicious YAML can define objects that execute upon loading. A scanning tool parsing external configs this way could inadvertently run arbitrary code (similar to known YAML RCE vulnerabilities). For example, CVE-2020-14343 was an RCE flaw in PyYAML due to unsafe loading."
+  },
+  {
+    "name": "XML External Entity (XXE) Attack",
+    "severity": "High",
+    "code_snippet": "import xml.etree.ElementTree as ET\ndata = ET.parse('data.xml')",
+    "description": "Parsing XML without disabling external entities can allow XXE attacks. Malicious XML can include external file references (like `file:///etc/passwd`). The parser would read those, leaking sensitive data. A scanning tool processing XML reports or configs is at risk if not securely configured."
+  },
+  {
+    "name": "Unsafe JSON Parsing with eval",
+    "severity": "High",
+    "code_snippet": "data = eval(open('data.json').read())",
+    "description": "Using `eval()` to parse JSON opens code execution. If the JSON comes from an untrusted source (like a repository), it can contain malicious payloads. The scanner would execute that code, compromising system security."
+  },
+  {
+    "name": "CSV Injection in Results",
+    "severity": "Low",
+    "code_snippet": "writer.writerow([\"Secret Found\", secret])",
+    "description": "Writing sensitive data (like secrets) into CSV files without sanitization can lead to CSV injection. If such a CSV is opened in Excel, formulas might execute. Attackers might craft inputs starting with `=` to manipulate spreadsheets."
+  },
+  {
+    "name": "Pickle Deserialization RCE",
+    "severity": "Critical",
+    "code_snippet": "import pickle\ndata = pickle.load(open('obj.pickle', 'rb'))",
+    "description": "Unpickling data from untrusted sources can execute arbitrary code. If a repository contains a malicious pickle file and the scanner loads it, the malicious payload would run. This yields full remote code execution in the scanner. This is analogous to CVE-2020-22083, which highlights insecure deserialization risks."
+  },
+  {
+    "name": "Zip Slip Directory Traversal",
+    "severity": "Critical",
+    "code_snippet": "with zipfile.ZipFile('payload.zip') as z:\n    z.extractall('/out/')",
+    "description": "Extracting zip archives without validating file paths can allow Zip Slip. Entries like `../../etc/passwd` would write outside `/out/`, overwriting system files. Attackers can place arbitrary files anywhere on the host via crafted zip entries."
+  },
+  {
+    "name": "Tar Extraction Without Symlink Check",
+    "severity": "High",
+    "code_snippet": "import tarfile\ntar = tarfile.open('archive.tar')\ntar.extractall('/out/')",
+    "description": "Extracting tar archives with symlinks can be exploited. A malicious tar can contain symlinks that, when extracted, point to sensitive locations. Without checking symlinks, attackers can redirect content to arbitrary paths, possibly overwriting or linking to protected files."
+  },
+  {
+    "name": "Zip Bomb Resource Exhaustion",
+    "severity": "High",
+    "code_snippet": "with zipfile.ZipFile('big.zip') as z:\n    z.extractall('data')",
+    "description": "Extracting a zip bomb (e.g., file with high compression ratio) can exhaust CPU/memory. A tiny zip expanding to gigabytes will freeze or crash the scanner. This Denial of Service can knock out CI jobs or scanners with limited resources."
+  },
+  {
+    "name": "Recursive Archive within Archive",
+    "severity": "Medium",
+    "code_snippet": "with tarfile.open('nested.tar') as t:\n    t.extractall()\n    with zipfile.ZipFile('inner.zip') as z:\n        z.extractall()",
+    "description": "Processing archives that contain other archives recursively can lead to uncontrolled extraction. Attackers can pack archives with multiple layers (zip in tar in zip) to bypass detection limits. If not careful, the tool may repeatedly extract, leading to excessive resource use or infinite loops."
+  },
+  {
+    "name": "Insufficient Validation of Archive Contents",
+    "severity": "Medium",
+    "code_snippet": "with zipfile.ZipFile('payload.zip') as z:\n    for info in z.infolist():\n        print(info.filename)",
+    "description": "Relying only on file listings without checking for traversal or malicious entries is unsafe. An attacker can include dangerous file names or attributes. Even without extraction, names alone may hide important info; a scanning tool should verify each entry's path before any action."
+  },
+  {
+    "name": "Using Unverified Downloaded Rules",
+    "severity": "High",
+    "code_snippet": "rules = requests.get('http://untrusted-site.com/rules.yml')\nload_rules(rules.text)",
+    "description": "Downloading scanning rules or signatures over an insecure channel (HTTP) without validation allows tampering. A man-in-the-middle could alter rules to mark legitimate secrets as safe or inject malicious config. This compromises the integrity of the scanner's functionality."
+  },
+  {
+    "name": "Unpinned Dependency Risk",
+    "severity": "Medium",
+    "code_snippet": "pip install gitleaks",
+    "description": "Installing the latest version of a dependency without specifying versions can pull malicious updates. If a compromised package is published (typosquatting or supply chain attack), the tool will fetch it. This may introduce malicious code or backdoors into the scanner."
+  },
+  {
+    "name": "Failure to Verify Package Signatures",
+    "severity": "Medium",
+    "code_snippet": "subprocess.run([\"go\", \"get\", \"github.com/example/scanner\"] )",
+    "description": "Fetching dependencies (e.g., via `go get`) without verifying checksums or signatures is risky. If an attacker poisons the repository (inserted rogue commit), the built tool will include malicious code. Proper verification (SUMDB, module signing) is needed."
+  },
+  {
+    "name": "Compromised Code Repository Dependency",
+    "severity": "High",
+    "code_snippet": "import scanner_lib\nscanner_lib.do_scan(repo)",
+    "description": "Using a library that has been compromised can affect the scanner. If a dependency (like a common static analysis library) is hijacked to include backdoors, the scanner may unknowingly execute malicious routines. This directly impacts the safety of the entire scanning operation."
+  },
+  {
+    "name": "Unchecked Third-Party API Calls",
+    "severity": "High",
+    "code_snippet": "requests.get('https://api.github.com/repos/org/repo')",
+    "description": "Relying on external APIs (e.g., GitHub) without strict checks can expose secrets or allow injection. If responses contain unexpected data or scripts (e.g., a malicious GitHub webhook payload), the tool might process it unsafely. Always validate and sandbox external inputs."
+  },
+  {
+    "name": "Unbounded Memory Use on Large Repositories",
+    "severity": "Medium",
+    "code_snippet": "data = repo.get_all_files()\ndata.index()",
+    "description": "Reading all files into memory (e.g., `get_all_files()`) can exhaust memory for very large repos. Attackers may force the tool to load huge repositories, causing OOM crashes. The scanner should stream files instead of bulk-loading to limit memory usage."
+  },
+  {
+    "name": "Excessive CPU Usage on Deep Scans",
+    "severity": "High",
+    "code_snippet": "for f in repo.files:\n    f.read()\n    analyze(f.content)",
+    "description": "Scanning large codebases file by file without throttling can spike CPU load. Attackers might flood the tool with repetitive scanning tasks. Without limits, the CI runner or host may be overwhelmed, causing slowdowns or timeouts."
+  },
+  {
+    "name": "Disk Exhaustion via Log Generation",
+    "severity": "High",
+    "code_snippet": "while True:\n    logging.info(\"Scanning...\")",
+    "description": "Uncontrolled logging (e.g., infinite loops) can fill disk space. If the tool loops or crashes, repeated log entries accumulate. A filled disk can crash the system or cause new file operations to fail, impacting other processes."
+  },
+  {
+    "name": "Fork Bomb via Recursive Processing",
+    "severity": "Critical",
+    "code_snippet": "def scan_dir(d):\n    os.fork(); scan_dir(d)\nscan_dir('/repo')",
+    "description": "Spawning processes recursively (like a fork bomb) crashes the system. If the scanner inadvertently forks or recurses on its own process without limits, it can create many processes. This exhausts OS resources, leading to denial of service."
+  },
+  {
+    "name": "Leaking File Handles",
+    "severity": "Medium",
+    "code_snippet": "f = open('log.txt', 'w')\n# forgot f.close()",
+    "description": "Not closing file handles can exhaust file descriptors over time. A scanner processing many files might leak these, eventually preventing new files from opening. This can halt the scanning or cause unpredictable behavior."
+  },
+  {
+    "name": "Results Stored in World-Writable File",
+    "severity": "Medium",
+    "code_snippet": "open('/tmp/results.log', 'w').write(results)",
+    "description": "Writing scan results to a file with default or insecure permissions can expose data. If `/tmp/results.log` is world-writable, other users or processes might modify or read the results. Secrets reported here could be accessed by unauthorized users."
+  },
+  {
+    "name": "Persisting Secrets in Local Configuration",
+    "severity": "High",
+    "code_snippet": "config['api_key'] = secret\njson.dump(config, open('config.json','w'))",
+    "description": "Embedding API keys or found secrets directly into local config files is unsafe. These files may be committed, shared, or left on disk. Attackers or users with file access can steal these credentials, compromising services integrated with the scanner."
+  },
+  {
+    "name": "Storing Unencrypted Results in Database",
+    "severity": "High",
+    "code_snippet": "db.execute(\"INSERT INTO findings VALUES (?,?)\", (repo, secret))",
+    "description": "Inserting raw secret findings into a database without encryption puts them at risk if the DB is compromised. An attacker gaining DB access would have all secrets. Sensitive results should be encrypted or secured appropriately."
+  },
+  {
+    "name": "Exposing Stored Logs via HTTP",
+    "severity": "High",
+    "code_snippet": "from flask import send_from_directory\n@app.route('/logs/<file>')\ndef get_log(file):\n    return send_from_directory('logs', file)",
+    "description": "Serving scan logs over HTTP without authentication exposes stored secrets. Attackers can retrieve log files containing tokens or sensitive info. A scanning tool with a web UI should restrict access to its logs."
+  },
+  {
+    "name": "Cache with Hardcoded Credentials",
+    "severity": "Critical",
+    "code_snippet": "cache = {'password': 'admin'}\nresult = cache.get('password')",
+    "description": "Storing credentials or secrets in application caches (often ephemeral) but hardcoded is risky. If an attacker accesses the cache (or its source code), they recover these secrets. Caches should avoid sensitive data."
+  },
+  {
+    "name": "Missing Authentication in API Endpoints",
+    "severity": "Critical",
+    "code_snippet": "app.route('/scan', methods=['POST'])\ndef scan_api():\n    start_scan(request.json)",
+    "description": "Exposing API endpoints (e.g., `/scan`) without requiring authentication allows anyone to trigger scans or access results. Attackers or unauthorized users could initiate scans, flood the service, or retrieve sensitive output. Proper auth is needed."
+  },
+  {
+    "name": "Privilege Escalation via Insecure Role Checks",
+    "severity": "High",
+    "code_snippet": "if user.is_admin:\n    show_all_reports()\nelse:\n    show_user_reports()",
+    "description": "Improper authorization can allow lower-privileged users to access high-privilege functionality. If role checks are flawed (e.g., missing or bypassable), users could view all scan results or alter settings. This breaches data confidentiality and integrity."
+  },
+  {
+    "name": "Default Credentials Left Unchanged",
+    "severity": "Medium",
+    "code_snippet": "admin_username = 'admin'\nadmin_password = 'admin123'",
+    "description": "Using default or weak credentials for tools or UIs is vulnerable. An attacker can simply login and gain full control. For instance, if a scanner web dashboard uses default user/password, it becomes trivial to compromise."
+  },
+  {
+    "name": "OAuth Token Mishandling",
+    "severity": "High",
+    "code_snippet": "token = request.headers.get('Authorization')\nif token:\n    current_user = get_user(token)\n    if current_user:\n        proceed_scan()",
+    "description": "Accepting tokens from untrusted sources without validation can bypass auth. If the tool accepts any Bearer token, attackers could use forged tokens to access endpoints. Also, tokens should not be logged or exposed inadvertently."
+  },
+  {
+    "name": "Ignoring User Permissions in Repo Access",
+    "severity": "Medium",
+    "code_snippet": "repo = github_client.get_repo(repo_name)\nrepos.append(repo)",
+    "description": "Failing to enforce repository access rights can expose private data. For example, scanning an organization’s repos should respect user scopes. If the scanner ignores GitHub permission checks, it may access repos beyond the user's authorization."
+  },
+  {
+    "name": "Server-Side Request Forgery (SSRF)",
+    "severity": "Critical",
+    "code_snippet": "url = input('Enter URL: ')\nrequests.get(url)",
+    "description": "Allowing the scanner to fetch arbitrary URLs can enable SSRF. An attacker could input an internal network address (`http://localhost:8000/`) causing the tool to request internal-only services. This can expose internal resources or allow port scanning from the scanner's network."
+  },
+  {
+    "name": "Insecure TLS Configuration",
+    "severity": "High",
+    "code_snippet": "requests.get('https://example.com', verify=False)",
+    "description": "Disabling certificate verification (`verify=False`) when contacting external services allows MITM attacks. Attackers can intercept or alter communications (e.g., rule updates from server), injecting malicious content or capturing secrets transmitted by the scanner."
+  },
+  {
+    "name": "Unrestricted Outbound Connections",
+    "severity": "High",
+    "code_snippet": "socket.create_connection((user_host, user_port))",
+    "description": "If the scanner allows connecting to arbitrary endpoints, an attacker could abuse it for proxying or data exfiltration. For example, scanning a repository containing a script might make the scanner connect to the attacker's server. Strict egress rules are needed."
+  },
+  {
+    "name": "Weak Firewall/Port Exposure",
+    "severity": "Medium",
+    "code_snippet": "flask_app.run(host='0.0.0.0', port=5000)",
+    "description": "Running the tool's web interface on `0.0.0.0` exposes it publicly. Without proper firewall, anyone on the network could access the scanner. This can lead to data leakage or unauthorized operations (if other vulnerabilities exist)."
+  },
+  {
+    "name": "Open Redirect in URLs",
+    "severity": "Low",
+    "code_snippet": "redirect_url = request.args.get('url')\nreturn redirect(redirect_url)",
+    "description": "If the scanner redirects to user-specified URLs, it can be abused for phishing. Attackers could craft links that redirect to malicious sites. Although not directly exposing code data, it can trick users or leak tokens via referer headers."
+  },
+  {
+    "name": "Running as Root in Containers",
+    "severity": "High",
+    "code_snippet": "# Dockerfile\nUSER root",
+    "description": "Executing the scanner as root inside a container or VM increases risk. If any vulnerability is exploited, it yields root access to host or container. The scanner should run with least privileges (non-root) to limit impact of an exploit."
+  },
+  {
+    "name": "Exposing Internal Endpoints in Production",
+    "severity": "High",
+    "code_snippet": "# In config\nDEBUG = True\nALLOWED_HOSTS = ['*']",
+    "description": "Leaving debug or internal endpoints enabled in production (like debug API or metrics) can leak information. Attackers may glean details from debug pages or exploit them to compromise the tool. Proper environments should disable such features."
+  },
+  {
+    "name": "Improper Network Configuration",
+    "severity": "Medium",
+    "code_snippet": "ssh_tunnel = True",
+    "description": "Misconfiguring network settings (e.g., using wide open security groups) can expose the scanning service. For example, not restricting access to the port where the scanner listens can invite attacks. Network segmentation should be enforced."
+  },
+  {
+    "name": "Incorrect File Permissions on Repos",
+    "severity": "Medium",
+    "code_snippet": "os.chmod(repo_path, 0o777)",
+    "description": "Setting too permissive file permissions on scanned repositories allows unauthorized modifications. Attackers on the system can tamper with repo files mid-scan, causing inconsistent results or inserting malicious code. The scanner should ensure secure permissions."
+  },
+  {
+    "name": "Misconfigured CI/CD Integration",
+    "severity": "High",
+    "code_snippet": "ci_token = os.getenv('CI_TOKEN')\n",
+    "description": "Storing CI/CD tokens or secrets in plaintext environment variables (or config files) can leak them. If misconfigured (e.g., printing CI_TOKEN), these values end up in logs. An attacker with log access could retrieve them and misuse pipeline privileges."
+  },
+  {
+    "name": "Predictable Temporary File Names",
+    "severity": "Medium",
+    "code_snippet": "temp_file = \"/tmp/result_{}.log\".format(user_input)\nopen(temp_file, 'w')",
+    "description": "Using predictable file names in `/tmp` can be hijacked via symlinks. An attacker could pre-create a symlink at that path, causing the tool to write its data to an unintended file (e.g., `/etc/passwd`). Always use secure temp functions to generate unique names."
+  },
+  {
+    "name": "Leaving Temp Files with Sensitive Data",
+    "severity": "Medium",
+    "code_snippet": "with open('temp_data.txt', 'w') as tmp:\n    tmp.write(secret)",
+    "description": "Writing sensitive information to temporary files without cleanup can expose them. Even if in a temp directory, other users or processes might read them before deletion. Always securely delete temp files and avoid storing secrets in plaintext."
+  },
+  {
+    "name": "Symlink Attack on Temp Files",
+    "severity": "High",
+    "code_snippet": "tmp = tempfile.NamedTemporaryFile(delete=False)\ntmp.write(secret)",
+    "description": "If a temporary file name is predictable and not checked, an attacker could place a symlink with that name. The scanner then writes secrets into the symlink target. This can lead to writing over critical system files or leaking data."
+  },
+  {
+    "name": "Improper Permissions on Temp Files",
+    "severity": "Medium",
+    "code_snippet": "tmp = tempfile.mktemp()\nopen(tmp, 'w').write(data)",
+    "description": "Creating temp files without explicit permissions may inherit defaults. If the mode is too permissive, others can read confidential data. The tool should ensure temp files are created with restrictive modes (e.g., 600)."
+  },
+  {
+    "name": "Using /tmp as Public Share",
+    "severity": "Low",
+    "code_snippet": "open('/tmp/scan_output', 'w')",
+    "description": "Placing output in a public temp directory (`/tmp`) may expose it. Other users might access these files if the scanning environment is shared. It's safer to use a private working directory with controlled permissions."
+  },
+  {
+    "name": "Executing Git Hooks Unintentionally",
+    "severity": "High",
+    "code_snippet": "os.system(\"git clone repo.git && cd repo && git checkout feature\")",
+    "description": "Cloning and checking out branches may trigger Git hooks (like pre-checkout, post-checkout) that execute arbitrary scripts. If a repository contains malicious hooks, the scanning tool might run them unintentionally, causing code execution on the host."
+  },
+  {
+    "name": "Untrusted Git Submodule Execution",
+    "severity": "High",
+    "code_snippet": "os.system(\"git submodule update --init\")",
+    "description": "Initializing Git submodules without validation can execute code from submodule repositories. An attacker could create a submodule pointing to a malicious repo; when the scanner fetches it, harmful code could run (e.g., build scripts)."
+  },
+  {
+    "name": "Parsing Malicious .gitattributes",
+    "severity": "Medium",
+    "code_snippet": "with open('.gitattributes') as f:\n    attrs = f.read()",
+    "description": "Git attributes can define filters or drivers that invoke commands during checkout. If an attacker crafts `.gitattributes` with filters, the scanner may run those commands on files. This can be used to hide or modify secrets in transit."
+  },
+  {
+    "name": "CRLF Injection in Commit Messages",
+    "severity": "Medium",
+    "code_snippet": "message = commit.message\nprint(message)",
+    "description": "Commit messages with unescaped carriage return and line feed can break logs or scripts. For example, a commit message containing `\\r\\n` might inject fake log entries or break parsers. This can cause confusion or misreporting in scanning outputs."
+  },
+  {
+    "name": "Insecure Git Configuration",
+    "severity": "Low",
+    "code_snippet": "os.system(\"git config --global --add safe.directory *\")",
+    "description": "Adding all directories as safe in Git config can bypass security checks (like `safe.directory` in modern Git). This can allow scanning of arbitrary repositories without warnings, potentially ignoring repository policies. Attackers might exploit this to inject code in ignored repos."
+  },
+  {
+    "name": "Printing Secrets to CI Logs",
+    "severity": "High",
+    "code_snippet": "print(f\"Found secret: {secret}\")",
+    "description": "Using `print` or logger in CI pipelines can expose secrets in build logs. Build systems often store logs and grant broad access. An attacker or developer with log access could steal these secrets. Always mask or avoid printing sensitive data."
+  },
+  {
+    "name": "Failing to Mask Tokens in Output",
+    "severity": "High",
+    "code_snippet": "print(f\"Deploy token: {os.environ['DEPLOY_TOKEN']}\")",
+    "description": "Explicitly printing environment variables (like tokens) in CI output is risky. Many CI platforms hide secrets, but explicit output can defeat masking. This leads to credentials being stored in cleartext in logs or artifacts."
+  },
+  {
+    "name": "Storing Credentials in CI/CD YAML",
+    "severity": "High",
+    "code_snippet": "# .gitlab-ci.yml\nvariables:\n  SECRET: 'my-secret-key'",
+    "description": "Embedding secrets directly in CI configuration files (YAML) can leak them if the file is checked into the repo. Anyone with repository read access sees these values. Use secret managers or protected variables instead."
+  },
+  {
+    "name": "Insecure Artifact Storage of Findings",
+    "severity": "High",
+    "code_snippet": "artifacts:\n  paths: [\"report.json\"]",
+    "description": "Storing scan reports as CI artifacts without encryption or access controls can leak sensitive findings. If the report contains secrets or internal data, unauthorized users could download artifacts. Make sure artifacts are protected or scrubbing sensitive info first."
+  },
+  {
+    "name": "Exposed Environment Variables",
+    "severity": "Medium",
+    "code_snippet": "echo $AWS_SECRET_ACCESS_KEY",
+    "description": "Running commands that reveal environment variables will expose them in CI logs or console. Attackers monitoring logs could capture keys. CI jobs should avoid echoing sensitive variables and use provided secret masking features."
+  },
+  {
+    "name": "Base64-Encoded Secret Not Detected",
+    "severity": "Medium",
+    "code_snippet": "encoded = 'QUJDREVGR0g='  # base64 for 'ABCDEFGH'\nprint(encoded)",
+    "description": "Encoding secrets (e.g., Base64) can hide them from naive scanners. A static secret scanner might look only for raw patterns, so `QUJDREVGR0g=` will go unnoticed. Attackers use this to slip secrets past automated detection by requiring additional decoding step."
+  },
+  {
+    "name": "String Concatenation Evasion",
+    "severity": "Medium",
+    "code_snippet": "secret = 'AB' + 'CD' + 'EF'",
+    "description": "Splitting secret values across multiple concatenated strings can bypass simple regex checks. The scanner may not recognize `'ABCDEF'` because it's constructed at runtime. This technique prevents static scanners from easily spotting hardcoded secrets."
+  },
+  {
+    "name": "Obfuscation with Comments and Whitespace",
+    "severity": "Low",
+    "code_snippet": "\"\"\" secret: ABC123 \"\"\"",
+    "description": "Including secrets in commented or docstring sections, mixed with whitespace, can escape detection. If the scanner only scans code (not comments or multiline strings), it might miss secrets. Attackers hide credentials in places scanners ignore."
+  },
+  {
+    "name": "Credential Splitting in Environment Variables",
+    "severity": "Medium",
+    "code_snippet": "import os\nuser = os.getenv('USER')\npass = os.getenv('PASS')\nsecret = user + ':' + pass",
+    "description": "Building secrets from multiple environment variables at runtime makes static detection hard. The scanner can't see `user:pass` as a single secret. Attackers leverage this to keep secret credentials fragmented in code."
+  },
+  {
+    "name": "Hiding Secrets in Non-Scan Paths",
+    "severity": "Low",
+    "code_snippet": "config.yaml  # not in .gitignore\nkey: \"MYSECRET\"",
+    "description": "Placing secrets in files or directories that the scanner ignores (like docs or hidden folders) can bypass scanning. If the scanner only targets `.py` or `.go` files, credentials in `config.yaml` or markdown might be skipped. Attackers exploit scanner scope."
+  },
+  {
+    "name": "URL-Encoding of Secrets",
+    "severity": "Low",
+    "code_snippet": "secret = \"%41%42%43%44\"  # URL-encoded 'ABCD'\n",
+    "description": "URL-encoding secrets (using `%HH` notation) can evade scanners not decoding URLs. A scanning tool may not recognize `%41%42%43%44` as `ABCD`. Attackers may encode strings to mask them from pattern-based detection."
+  },
+  {
+    "name": "Homoglyph-based Obfuscation",
+    "severity": "Low",
+    "code_snippet": "token = \"ABC\uFF21DEF\"  # using U+FF21 (fullwidth A) in the string\n",
+    "description": "Substituting characters with similar-looking Unicode (homoglyphs) can fool scanners. The string appears as `ABCDEF` visually, but contains non-ASCII chars. If scanner doesn't normalize Unicode, it might not match known patterns."
+  },
+  {
+    "name": "Hex or Octal Encoded Strings",
+    "severity": "Low",
+    "code_snippet": "password = \"\\x50\\x41\\x53\\x53\"  # \"PASS\"",
+    "description": "Encoding passwords as hex or octal escape sequences hides them in source code. A scanner might not decode these escapes when searching. Attackers use this to obfuscate secrets from static analysis."
+  },
+  {
+    "name": "Arithmetic or Bitwise Expression Secrets",
+    "severity": "Low",
+    "code_snippet": "secret = chr(65) + chr(66) + chr(67)",
+    "description": "Constructing strings by character codes can bypass string literal scanning. Here, `secret` becomes \"ABC\" at runtime, but is not directly visible. Scanners need to evaluate such expressions, or risk missing embedded secrets."
+  },
+  {
+    "name": "Using Base64 in Configuration",
+    "severity": "Low",
+    "code_snippet": "config:\n  key: \"base64:QUJDREVGR0g=\"",
+    "description": "Prefixing secrets with tags (like `base64:`) confuses basic scanners that look for known patterns. If the scanner doesn't decode and check after the tag, the secret remains hidden. Attackers can mix encodings with markers to slip by."
+  },
+  {
+    "name": "Race Condition in Report Generation",
+    "severity": "High",
+    "code_snippet": "with open('report.txt', 'a+') as f:\n    f.write(result)",
+    "description": "If multiple threads or processes append to the same report file concurrently without locking, content can interleave or be lost. This can corrupt output or cause missing data. Attackers might exploit this to create inconsistent scans."
+  },
+  {
+    "name": "Unsafe Shared Resource Access",
+    "severity": "High",
+    "code_snippet": "counter = 0\ndef scan():\n    global counter\n    counter += 1",
+    "description": "Incrementing or modifying shared variables without thread safety leads to race conditions. Concurrent scans may increment `counter` incorrectly. While not a direct security issue, it can undermine scanner accuracy and unpredictably alter behavior."
+  },
+  {
+    "name": "Temporary File Race Condition",
+    "severity": "High",
+    "code_snippet": "name = tempfile.mktemp()\nopen(name, 'w').write(data)",
+    "description": "Using `mktemp()` (instead of secure functions) introduces a race window. An attacker could create the file at that path before the tool, leading to symlink or access issues. The scanner may overwrite unexpected files or fail."
+  },
+  {
+    "name": "Concurrent Database Writes",
+    "severity": "Medium",
+    "code_snippet": "db.insert(repo_id, finding)",
+    "description": "Performing database writes from multiple threads without transactions can cause corruption or lost updates. For example, two threads inserting results may cause integrity errors. Attackers might not directly exploit this, but it breaks data consistency."
+  },
+  {
+    "name": "Inconsistent State due to Concurrency",
+    "severity": "Medium",
+    "code_snippet": "if not processed:\n    process(item)",
+    "description": "A check-then-act without locking can double-process or skip items. Two threads see `processed=False` and both process the same item. This can yield duplicate findings or missed detections, undermining the scanner's reliability."
+  },
+  {
+    "name": "Arbitrary Code Execution in Plugin Sandbox",
+    "severity": "Critical",
+    "code_snippet": "plugin_code = open('plugin.py').read()\nexec(plugin_code)",
+    "description": "Loading and executing third-party or user-provided plugins without isolation can escape intended sandbox. A malicious plugin could exploit system resources or break out of the application environment. This jeopardizes the host system integrity."
+  },
+  {
+    "name": "Container Escape via Mounted Host Paths",
+    "severity": "High",
+    "code_snippet": "os.system(\"chroot {} /bin/sh\".format(chroot_dir))",
+    "description": "Using chroot or containerization poorly can allow escaping. For instance, if the scanner uses `chroot` to isolate scanning, a clever symlink or namespace trick could break it. Attackers aim for known container escape techniques to compromise the host."
+  },
+  {
+    "name": "Unsandboxed Plugin Execution",
+    "severity": "High",
+    "code_snippet": "import importlib\nmod = importlib.import_module(user_plugin)\nmod.run()",
+    "description": "Importing and running plugins without restrictions means untrusted code runs at full privileges. A malicious module could perform malicious I/O or code execution. Sandboxing or trust boundaries are needed for extensions."
+  },
+  {
+    "name": "Insecure Use of eval in Sandboxed Environment",
+    "severity": "High",
+    "code_snippet": "safe_dict = {}\neval('open(\"/etc/shadow\").read()', safe_dict)",
+    "description": "Even with a restricted dictionary (`safe_dict`), Python `eval` can be tricky to fully sandbox. Attackers often find creative ways to break out of restricted eval. Here, they directly access system files. True sandboxing requires more than limiting builtins."
+  },
+  {
+    "name": "Browser-based Scanner Escaping Iframe Sandbox",
+    "severity": "Medium",
+    "code_snippet": "window.parent.location = 'http://malicious.com';",
+    "description": "If a web-based scanner runs in an iframe, malicious script could escape via `window.parent` or similar. Attackers may navigate the browser to external sites. Proper use of sandbox attributes is needed to prevent such escape."
+  },
+  {
+    "name": "Downloading Plugins from Untrusted Sources",
+    "severity": "High",
+    "code_snippet": "plugin = requests.get('http://example.com/plugin.py')\nexec(plugin.text)",
+    "description": "Automatically fetching and executing plugins from external URLs is dangerous. If the source is compromised, malicious code is run in the scanner context. Attackers could host 'trojan' plugins that steal data or introduce backdoors."
+  },
+  {
+    "name": "Unsanitized Inputs in Plugin Interfaces",
+    "severity": "High",
+    "code_snippet": "@plugin_hook\ndef on_scan(file_path):\n    system(f\"rm {file_path}\")",
+    "description": "Plugin hooks that execute commands or scripts without sanitizing inputs open doors to injection. Here, `file_path` might contain `; rm -rf /`, causing system damage. Plugins should validate any inputs or avoid shell commands."
+  },
+  {
+    "name": "Privilege Escalation via Malicious Plugin",
+    "severity": "Critical",
+    "code_snippet": "plugins = load_plugins()\nfor plugin in plugins:\n    plugin.run()",
+    "description": "Running plugins with high privileges can escalate risk. A malicious plugin could exploit vulnerabilities (like buffer overflows) in the scanner to gain host privileges. Plugin systems need strict vetting and isolation."
+  },
+  {
+    "name": "Insecure Plugin Configuration",
+    "severity": "Medium",
+    "code_snippet": "enabled_plugins = ['*']",
+    "description": "Allowing wildcard or broad selection of plugins can load dangerous modules. If any plugin directory has untrusted code, it will be executed. The scanner should restrict which plugins are enabled."
+  },
+  {
+    "name": "Code Injection via Plugin Name",
+    "severity": "High",
+    "code_snippet": "plugin_name = request.args['name']\nmodule = import_module(plugin_name)",
+    "description": "Importing modules based on unvalidated input (plugin names) can import arbitrary modules. An attacker could input a system module or malicious package name to execute code. Only trusted plugin names should be accepted."
+  },
+  {
+    "name": "Hardcoded Service Credentials in Source",
+    "severity": "High",
+    "code_snippet": "db = Database(user='user', password='pass123')",
+    "description": "Embedding service credentials in the codebase is insecure. If the scanner code or its config files contain hardcoded passwords, attackers or insiders can find them. Proper configuration should use environment variables or secrets management."
+  },
+  {
+    "name": "Exposing Secrets in API Requests",
+    "severity": "High",
+    "code_snippet": "headers = {'Authorization': token}\nrequests.get(api_url, headers=headers)",
+    "description": "Sending sensitive tokens in headers without encryption or over HTTP exposes them. Attackers monitoring network traffic can hijack API keys. Always use HTTPS and secure token storage when calling APIs."
+  },
+  {
+    "name": "Improper Token Scope Validation",
+    "severity": "Medium",
+    "code_snippet": "access = check_token(token)\nif access:\n    proceed()",
+    "description": "Not validating the scope of API tokens (e.g., checking if it has only read rights) can lead to privilege misuse. A scanning tool might accept a token that also allows write or admin actions. This increases risk if the token is compromised."
+  },
+  {
+    "name": "Excessive Permissions for API Key",
+    "severity": "Medium",
+    "code_snippet": "client = GitHub(token)\nrepos = client.get_all_repos()",
+    "description": "Using an API key or token with more permissions than needed is a risk. If the scanner's token can write or delete, an attacker seizing it has broad access. Principle of least privilege should apply to API credentials used by the tool."
+  },
+  {
+    "name": "Leaking Tokens in Error Responses",
+    "severity": "High",
+    "code_snippet": "try:\n    user = api.get_user(token)\nexcept Exception as e:\n    print(e)",
+    "description": "Error responses from API integrations may inadvertently include sensitive tokens or information. For example, an exception could contain a stack trace with auth details. Exposing such information to users or logs compromises the security of the integration."
+  }
+]

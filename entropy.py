@@ -68,9 +68,10 @@ class FastEntropyScanner:
         """
         results = []
         for line_num, line in enumerate(lines, 1):
+            clean_line = line.strip()
             tokens = []
             for p in self.patterns:
-                tokens.extend(p.findall(clean_line))
+                tokens.extend(p.findall(line))
             for token in tokens:
                 max_e = self.fast_sliding_window(token)
                 results.append({
@@ -86,10 +87,8 @@ class FastEntropyScanner:
         mean_e = np.mean(all_entropies)
         std_e = np.std(all_entropies)
         
-        # Dynamic threshold: Mean + 2 Standard Deviations (with a floor of 3.8)
+        # Dynamic threshold: Mean + 2 Standard Deviations (with a floor of 3.5)
         dynamic_threshold = np.maximum(mean_e + (2 * std_e), 3.8)
-        outliers = [r for r in results if r["entropy"] >= dynamic_threshold]
-        return path_hint, all_entropies, mean_e, dynamic_threshold, outliers
 
     def scan_file(self, filepath):
         """Scans a file using NumPy for both token analysis and Z-score calculations."""

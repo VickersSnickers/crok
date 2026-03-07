@@ -5,12 +5,15 @@ import os
 import sys
 from pathlib import Path
 
-sys.path.append(os.path.join(os.path.dirname(__file__), '..', 'discovery'))
-from discovery import run_scan
-# Project root for crok.git_history (by-author stats)
-_root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+# Project root (crok): discovery, entropy, risk_scorer
+_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if _root not in sys.path:
     sys.path.insert(0, _root)
+# Parent of crok so crok.git_history is importable (by-author stats, commits page)
+_parent = os.path.dirname(_root)
+if _parent not in sys.path:
+    sys.path.insert(0, _parent)
+from discovery.discovery import run_scan
 from crok.git_history import analyze_repo, get_repo_root, get_commits_list
 app = Flask(__name__)
 
@@ -199,4 +202,4 @@ def show_commits():
     return render_template('commits.html', commits=commits_data, path=project_path)
 
 if __name__ == '__main__':
-    app.run(debug=True, port=5000)
+    app.run(host="0.0.0.0", port=5000, debug=os.environ.get("FLASK_DEBUG", "0") == "1")
