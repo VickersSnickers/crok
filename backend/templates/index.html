@@ -73,7 +73,7 @@
         <div class="card">
             <h1>История</h1>
             <table>
-                <thead><tr><th>Дата</th><th>Путь</th><th>Найдено</th></tr></thead>
+                <thead><tr><th>Дата</th><th>Путь</th><th>Найдено</th><th>Critical</th><th>High</th><th>Medium</th><th>Low</th></tr></thead>
                 <tbody id="histBody"></tbody>
             </table>
         </div>
@@ -88,7 +88,10 @@
         btn.classList.add('active');
         if(id === 'historySection') {
             fetch('/api/history').then(r => r.json()).then(data => {
-                document.getElementById('histBody').innerHTML = data.map(h => `<tr><td>${h.date}</td><td>${h.path}</td><td>${h.found}</td></tr>`).join('');
+                document.getElementById('histBody').innerHTML = data.map(h => {
+                    const rs = h.risk_summary || {};
+                    return `<tr><td>${h.date}</td><td>${h.path}</td><td>${h.found}</td><td>${rs.Critical || 0}</td><td>${rs.High || 0}</td><td>${rs.Medium || 0}</td><td>${rs.Low || 0}</td></tr>`;
+                }).join('');
             });
         }
     }
