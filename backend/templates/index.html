@@ -4,14 +4,15 @@
     <meta charset="UTF-8">
     <title>CROC Security</title>
     <style>
-        :root { --croc-green: #28a745; --dark: #212529; }
-        body { font-family: sans-serif; margin: 0; display: flex; height: 100vh; background: #f8fbf8; }
+        :root { --croc-green: #28a745; --dark: #212529; --muted: #6c757d; }
+        body { font-family: Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; margin: 0; display: flex; height: 100vh; background: #f8fbf8; }
         .sidebar { width: 260px; background: var(--dark); color: white; display: flex; flex-direction: column; justify-content: space-between; }
         .nav-btn { background: none; border: none; color: #ccc; padding: 15px 20px; text-align: left; width: 100%; cursor: pointer; }
         .nav-btn.active { background: var(--croc-green); color: white; }
         .main { flex-grow: 1; padding: 40px; overflow-y: auto; }
-        .card { background: white; padding: 25px; border-radius: 8px; box-shadow: 0 4px 10px rgba(0,0,0,0.05); margin-bottom: 20px; }
-        .btn-main { background: var(--croc-green); color: white; border: none; padding: 10px 20px; border-radius: 5px; cursor: pointer; font-weight: bold; }
+        .card { background: white; padding: 25px; border-radius: 12px; box-shadow: 0 6px 20px rgba(0,0,0,0.06); margin-bottom: 20px; }
+        .btn-main { background: var(--croc-green); color: white; border: none; padding: 10px 20px; border-radius: 8px; cursor: pointer; font-weight: bold; }
+        .btn-main:disabled { opacity: .65; cursor: not-allowed; }
         .hidden { display: none !important; }
         .sidebar-footer { padding: 20px; background: #1a1d20; border-top: 1px solid #333; }
         .docs-select { width: 100%; padding: 10px; background: #333; color: var(--croc-green); border: 1px solid var(--croc-green); border-radius: 4px; }
@@ -23,6 +24,9 @@
         .risk-low { background: #28a745; }
         table { width: 100%; border-collapse: collapse; margin-top: 20px; }
         th, td { padding: 12px; border-bottom: 1px solid #eee; text-align: left; }
+        .scan-controls { display: flex; gap: 12px; align-items: center; }
+        #pathInput { padding: 10px; width: 50%; border: 1px solid #ced4da; border-radius: 8px; }
+        .scan-status { margin-top: 10px; color: var(--muted); font-size: 14px; min-height: 20px; }    
     </style>
 </head>
 <body>
@@ -48,8 +52,11 @@
     <div id="scanSection" class="section">
         <div class="card">
             <h1>Сканирование кода</h1>
-            <input type="text" id="pathInput" style="padding:10px; width:50%;" placeholder="Путь к папке...">
-            <button class="btn-main" onclick="runScan()">Начать</button>
+            <div class="scan-controls">
+                <input type="text" id="pathInput" placeholder="Путь к папке...">
+                <button id="scanBtn" class="btn-main" onclick="runScan()">Начать</button>
+            </div>
+            <div id="scanStatus" class="scan-status">Готов к запуску сканирования.</div>
         </div>
         <div id="resultsCard" class="card hidden">
             <div style="display: flex; justify-content: space-between;">
@@ -98,12 +105,24 @@
 
     function runScan() {
         const path = document.getElementById('pathInput').value;
+        const scanBtn = document.getElementById('scanBtn');
+        const scanStatus = document.getElementById('scanStatus');
+
+        if (!path.trim()) {
+            scanStatus.textContent = 'Укажите путь к папке для сканирования.';
+            return;
+        }
+
+        scanBtn.disabled = true;
+        scanBtn.textContent = 'Сканирование...';
+        scanStatus.textContent = 'Выполняется сканирование, пожалуйста подождите...';
         fetch('/api/scan', {
             method: 'POST',
             headers: {'Content-Type': 'application/json'},
             body: JSON.stringify({path: path})
         }).then(r => r.json()).then(data => {
             document.getElementById('resultsCard').classList.remove('hidden');
+
             const summary = data.risk_summary || {};
             document.getElementById('riskCritical').textContent = summary.Critical || 0;
             document.getElementById('riskHigh').textContent = summary.High || 0;
@@ -111,6 +130,12 @@
             document.getElementById('riskLow').textContent = summary.Low || 0;
             document.getElementById('resBody').innerHTML = data.findings.map(f => 
             `<tr><td>${f.file || ''}</td><td>${f.line || ''}</td><td>${f.type || ''}</td><td>${f.risk_level || ''}</td><td>${f.risk_score || ''}</td></tr>`).join('');
+            scanStatus.textContent = `Сканирование завершено. Найдено: ${(data.findings || []).length}.`;
+        }).catch(() => {
+            scanStatus.textContent = 'Ошибка при запуске сканирования. Проверьте путь и попробуйте снова.';
+        }).finally(() => {
+            scanBtn.disabled = false;
+            scanBtn.textContent = 'Начать';
         });
     }
 </script>
