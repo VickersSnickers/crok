@@ -14,6 +14,19 @@
 - **Git history** — Commit-based stats and per-author risk metrics
 - **Web UI** — Flask app to run scans, view reports, browse files, and export findings
 
+<img width="1920" height="1080" alt="image" src="https://github.com/user-attachments/assets/2147e6af-035e-464e-b792-737f6a78a54f" />
+
+
+
+<img width="1920" height="1080" alt="image" src="https://github.com/user-attachments/assets/bc324244-5736-4e01-8a90-5ac2d649c9ee" />
+
+
+
+
+<img width="1920" height="1080" alt="image" src="https://github.com/user-attachments/assets/2370faa1-3b33-41a7-85cd-0c589744622b" />
+
+
+
 ## Prerequisites
 
 - [Docker](https://docs.docker.com/get-docker/) and [Docker Compose](https://docs.docker.com/compose/install/)
