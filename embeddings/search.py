@@ -186,7 +186,35 @@ def _read_file_with_sliding_window(file_path, window_size=10, step=6):
             
         i += step
 
+
+def has_embeddings_for_file(file_path: str) -> bool:
+    """Return True if at least one embedding chunk already exists for file_path."""
+    normalized_path = os.path.normpath(os.path.abspath(file_path))
+    try:
+        points, _ = client.scroll(
+            collection_name=COLLECTION_NAME,
+            limit=1,
+            with_payload=True,
+            with_vectors=False,
+            scroll_filter=models.Filter(
+                must=[
+                    models.FieldCondition(
+                        key="file",
+                        match=models.MatchValue(value=normalized_path),
+                    )
+                ]
+            ),
+        )
+    except Exception as e:
+        logger.warning(f"has_embeddings_for_file failed for {normalized_path}: {e}")
+        return False
+    return bool(points)
+
 def read_embedding(file_path: str):
+    file_path = os.path.normpath(os.path.abspath(file_path))
+    if has_embeddings_for_file(file_path):
+        logger.info(f"Embedding already exists for {file_path}, skipping")
+        return
     for start_num, window in _read_file_with_sliding_window(file_path):
         save_chunk(filepath=file_path, text=str(window), line=start_num)
 

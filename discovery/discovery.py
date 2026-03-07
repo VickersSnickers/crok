@@ -74,6 +74,7 @@ def scan(repo_root: str, extensions: set[str]) -> list[dict]:
     all_findings: list[dict] = []
     total_files = 0
     skipped_files = 0
+    embedded_files: set[str] = set()
 
     print(f"[discovery] Корень репозитория : {repo_root}")
     print(f"[discovery] Отслеживаемые расширения: "
@@ -92,7 +93,10 @@ def scan(repo_root: str, extensions: set[str]) -> list[dict]:
         total_files += 1
         print(f"  [анализ]    {rel_path}")
 
-        read_embedding(filepath)
+        normalized_path = os.path.normpath(os.path.abspath(filepath))
+        if normalized_path not in embedded_files:
+            read_embedding(normalized_path)
+            embedded_files.add(normalized_path)
 
         # Семантический поиск: фрагменты, похожие на секреты/ошибки
         try:
