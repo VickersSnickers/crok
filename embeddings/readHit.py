@@ -1,9 +1,6 @@
 import json
 import sys
-import os
-from dataclasses import dataclass, field
 
-sys.path.append(os.path.join(os.path.dirname(__file__), '..'))
 from embeddings.search import recall
 
 THRESHOLD = 0.9

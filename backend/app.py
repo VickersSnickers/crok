@@ -1,20 +1,17 @@
-from flask import Flask, render_template, request, jsonify, send_file, abort
 import datetime
 import io
 import os
 import sys
 from pathlib import Path
 
+from flask import Flask, render_template, request, jsonify, send_file, abort
+
 # Project root (crok): discovery, entropy, risk_scorer
 _root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if _root not in sys.path:
     sys.path.insert(0, _root)
-# Parent of crok so crok.git_history is importable (by-author stats, commits page)
-_parent = os.path.dirname(_root)
-if _parent not in sys.path:
-    sys.path.insert(0, _parent)
 from discovery.discovery import run_scan
-from crok.git_history import analyze_repo, get_repo_root, get_commits_list
+from git_history import analyze_repo, get_repo_root, get_commits_list
 app = Flask(__name__)
 
 scan_history = []
