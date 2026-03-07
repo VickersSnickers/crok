@@ -48,6 +48,7 @@
         th, td { padding: 10px; border-bottom: 1px solid var(--border); text-align: left; }
         th { color: var(--muted); font-size: 12px; text-transform: uppercase; }
         .remediation-cell { font-size: 11px; color: var(--muted); max-width: 220px; }
+        .hit-score { font-weight: 600; }
     </style>
 </head>
 <body>
@@ -88,6 +89,30 @@
         <p style="color: var(--muted);">Нет данных по энтропии.</p>
         {% endif %}
 
+
+        {% if hit_summary and hit_summary.total > 0 %}
+        <div class="card-subtitle" style="margin-top: 24px;">HIT semantic matches</div>
+        <p style="font-size: 14px; color: var(--muted);">
+            Всего совпадений: <strong>{{ hit_summary.total }}</strong>
+            (Critical: {{ hit_summary.critical }}, High: {{ hit_summary.high }}, Medium: {{ hit_summary.medium }}, Low: {{ hit_summary.low }})
+        </p>
+        <table style="margin-top: 8px;">
+            <thead>
+                <tr><th>Файл</th><th>Строка</th><th>Severity</th><th>Score</th><th>Фрагмент</th></tr>
+            </thead>
+            <tbody>
+                {% for h in hit_matches[:50] %}
+                <tr>
+                    <td style="font-size: 11px;">{{ h.file_rel or h.file }}</td>
+                    <td>{{ h.line }}</td>
+                    <td>{{ h.severity }}</td>
+                    <td class="hit-score">{{ "%.3f"|format(h.score) }}</td>
+                    <td class="remediation-cell">{{ (h.content or "—")[:80] }}{% if h.content and h.content|length > 80 %}…{% endif %}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        {% endif %}
         {% if total_chunks and total_chunks > 0 %}
         <div class="card-subtitle" style="margin-top: 24px;">Семантический индекс (чанки по файлам)</div>
         <p style="font-size: 14px; color: var(--muted);">Всего чанков: <strong>{{ total_chunks }}</strong></p>

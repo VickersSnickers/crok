@@ -67,15 +67,25 @@ def _location_multiplier(match: Match, rules: dict) -> float:
 
 def _semantic_multiplier(match: Match, rules: dict) -> float:
     """
-    Множитель по семантике (embedding). Локальная заглушка:
-    при отсутствии вектора возвращает 1.0.
-    При наличии ИИ-слоя: близость к «Production Credential» -> >1,
-    к «Hash/ID» -> 0 (или малый вес). Пока не реализовано — 1.0.
+    Множитель по семантике (embedding).
+
+    Использует semantic_score (косинусная близость 0.0–1.0),
+    переданный из embedding-поиска. При отсутствии score возвращает 1.0.
     """
-    if not match.embedding_vector:
+    score = match.semantic_score
+    if score is None:
         return 1.0
-    # TODO: при подключении эмбеддингов — сравнение с кластерами
-    # "Production Credential" -> 1.2, "Hash/ID" -> 0.0
+
+    cfg = rules.get("semantic") or {}
+    high_thr = float(cfg.get("high_threshold", 0.70))
+    critical_thr = float(cfg.get("critical_threshold", 0.82))
+    high_mult = float(cfg.get("high_multiplier", 1.20))
+    critical_mult = float(cfg.get("critical_multiplier", 1.45))
+
+    if score >= critical_thr:
+        return critical_mult
+    if score >= high_thr:
+        return high_mult
     return 1.0
 
 
@@ -84,6 +94,7 @@ def _build_justification(
     base_level: str,
     file_mult: float,
     loc_mult: float,
+    sem_mult: float,
 ) -> str:
     """Формирует краткое обоснование уровня риска."""
     parts = [f"Rule [{match.rule_id}] -> {base_level}"]
@@ -93,6 +104,10 @@ def _build_justification(
         parts.append("sensitive file type")
     if loc_mult < 1.0:
         parts.append("test/example path (reduced)")
+    if match.semantic_score is not None:
+        parts.append(f"semantic_score={match.semantic_score:.2f}")
+    if sem_mult > 1.0:
+        parts.append("semantic boost")
     return "; ".join(parts)
 
 
@@ -137,7 +152,7 @@ def score(match: Match, rules_path: str | None = None) -> Finding:
     else:
         risk_level = RiskLevel.LOW
 
-    justification = _build_justification(match, base_level_str, file_mult, loc_mult)
+    justification = _build_justification(match, base_level_str, file_mult, loc_mult, sem_mult)
     remediation = (rules.get("remediation") or {}).get(risk_level.value, "").strip()
     if not remediation:
         remediation = (rules.get("remediation") or {}).get("Medium", "").strip()

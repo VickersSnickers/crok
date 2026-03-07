@@ -57,6 +57,9 @@ class Match:
     # Совместимость с Eresult (entropy.py): энтропия токена при создании из outlier
     entropy: float | None = None
 
+    # Косинусная близость из embedding-поиска (0.0-1.0)
+    semantic_score: float | None = None
+
     @classmethod
     def from_entropy_outlier(
         cls,
@@ -98,6 +101,7 @@ class Match:
         rule_type: str,
         file_context: str = "",
         size_bytes: int = 0,
+        semantic_score: float | None = None,
     ) -> "Match":
         """Создаёт Match из результата discovery.algorithm (file, line, match, type)."""
         rule_id = rule_type.replace(" ", "-").lower() if rule_type else "unknown"
@@ -109,6 +113,7 @@ class Match:
             file_metadata=metadata,
             line=line,
             type=rule_type,
+            semantic_score=semantic_score,
         )
 
 

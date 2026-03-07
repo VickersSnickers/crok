@@ -202,15 +202,32 @@ def export_report():
             lines.append(f"      remediation: {f.get('remediation_steps')[:200]}")
         lines.append("")
 
+    scan_path_abs = str(Path(last.get("path", "") or "").expanduser().resolve())
     try:
         from embeddings.search import chunk_counts_by_file
-        scan_path_abs = str(Path(last.get("path", "") or "").expanduser().resolve())
         if scan_path_abs:
             chunks = chunk_counts_by_file(scan_path_abs)
             if chunks:
                 lines.extend(["", "Semantic index (chunks per file):", ""])
                 for path, count in sorted(chunks.items(), key=lambda x: -x[1]):
                     lines.append(f"  {path}: {count}")
+                lines.append("")
+    except Exception:
+        pass
+
+    try:
+        from embeddings.readHit import collect_hits_for_repo
+        if scan_path_abs:
+            hit_matches = collect_hits_for_repo(scan_path_abs)
+            if hit_matches:
+                lines.extend(["", "HIT semantic matches:", ""])
+                for h in hit_matches[:30]:
+                    lines.append(
+                        f"  [{h.get('severity', 'Unknown')}] score={h.get('score', 0.0):.3f} "
+                        f"{h.get('file_rel', h.get('file', ''))}:{h.get('line', 0)}"
+                    )
+                if len(hit_matches) > 30:
+                    lines.append(f"  ... and {len(hit_matches) - 30} more")
                 lines.append("")
     except Exception:
         pass
@@ -252,14 +269,30 @@ def show_report():
         entropy_bucket_list.append({"low": lo, "high": high, "count": cnt})
     chunks_by_file = {}
     total_chunks = 0
+    scan_path_abs = str(Path(last.get("path", "") or "").expanduser().resolve())
     try:
         from embeddings.search import chunk_counts_by_file
-        scan_path_abs = str(Path(last.get("path", "") or "").expanduser().resolve())
         if scan_path_abs:
             chunks_by_file = chunk_counts_by_file(scan_path_abs)
             total_chunks = sum(chunks_by_file.values())
     except Exception:
         pass
+
+    hit_matches = []
+    try:
+        from embeddings.readHit import collect_hits_for_repo
+        if scan_path_abs:
+            hit_matches = collect_hits_for_repo(scan_path_abs)
+    except Exception:
+        pass
+    hit_summary = {
+        "total": len(hit_matches),
+        "critical": sum(1 for h in hit_matches if str(h.get("severity", "")).lower() == "critical"),
+        "high": sum(1 for h in hit_matches if str(h.get("severity", "")).lower() == "high"),
+        "medium": sum(1 for h in hit_matches if str(h.get("severity", "")).lower() == "medium"),
+        "low": sum(1 for h in hit_matches if str(h.get("severity", "")).lower() == "low"),
+    }
+
     chunks_sorted = sorted(chunks_by_file.items(), key=lambda x: -x[1]) if chunks_by_file else []
     return render_template(
         "report.html",
@@ -272,6 +305,8 @@ def show_report():
         chunks_by_file=chunks_by_file,
         chunks_sorted=chunks_sorted,
         total_chunks=total_chunks,
+        hit_matches=hit_matches,
+        hit_summary=hit_summary,
     )
 
 

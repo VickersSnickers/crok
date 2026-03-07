@@ -118,6 +118,7 @@ def scan(repo_root: str, extensions: set[str]) -> list[dict]:
                             content.replace("\n", " ").strip(),
                             "semantic_secret",
                             file_context=content,
+                            semantic_score=float(m.score),
                         )
                     )
                 for finding in score_many(matches_for_scorer):
