@@ -11,9 +11,13 @@ class Eresult:
         self.zscore_cut: float = 0.0
         self.outliers = []
         self.scanner = FastEntropyScanner()
-    
-    def scan(self, path:str):
+
+    def scan(self, path: str):
         return self.scanner.scan_file(path)
+
+    def scan_content(self, content: str, path_hint: str = ""):
+        """Scan in-memory content (e.g. from git show). Same return shape as scan()."""
+        return self.scanner.scan_content(content, path_hint)
 
 class FastEntropyScanner:
     def __init__(self, window_size=32, min_token_length=12):
@@ -56,42 +60,55 @@ class FastEntropyScanner:
         
         return np.max(entropies)
 
-    def scan_file(self, filepath):
-        """Scans a file using NumPy for both token analysis and Z-score calculations."""
-        try:
-            with open(filepath, 'r', encoding='utf-8') as f:
-                lines = f.readlines()
-        except Exception as e:
-            print(f"Error reading {filepath}: {e}")
-            return
-
+    def _scan_lines(self, lines: list, path_hint: str):
+        """
+        Common logic: scan a list of lines (1-based line numbers).
+        Returns (path_hint, all_entropies, mean_e, dynamic_threshold, outliers)
+        or (path_hint, np.array([]), 0.0, 0.0, []) if fewer than 2 token results.
+        """
         results = []
-        
         for line_num, line in enumerate(lines, 1):
             clean_line = line.strip()
             tokens = []
             for p in self.patterns:
-                tokens.extend(p.findall(clean_line))
+                tokens.extend(p.findall(line))
             for token in tokens:
                 max_e = self.fast_sliding_window(token)
                 results.append({
-                    'line_num': line_num,
-                    'token': token,
-                    'entropy': max_e
+                    "line_num": line_num,
+                    "token": token,
+                    "entropy": max_e,
                 })
 
         if len(results) < 2:
-            return filepath, np.array([]), 0.0, 0.0, []
+            return path_hint, np.array([]), 0.0, 0.0, []
 
-        # --- NumPy Vectorized Z-Score Calculation ---
-        # Extract all entropies into a single NumPy array
-        all_entropies = np.array([r['entropy'] for r in results])
-        
+        all_entropies = np.array([r["entropy"] for r in results])
         mean_e = np.mean(all_entropies)
         std_e = np.std(all_entropies)
         
-        # Dynamic threshold: Mean + 2 Standard Deviations (with a floor of 3.8)
+        # Dynamic threshold: Mean + 2 Standard Deviations (with a floor of 3.5)
         dynamic_threshold = np.maximum(mean_e + (2 * std_e), 3.8)
 
-        outliers = [r for r in results if r['entropy'] >= dynamic_threshold]
-        return filepath, all_entropies, mean_e, dynamic_threshold, outliers
+    def scan_file(self, filepath):
+        """Scans a file using NumPy for both token analysis and Z-score calculations."""
+        try:
+            with open(filepath, "r", encoding="utf-8") as f:
+                lines = f.readlines()
+        except Exception as e:
+            print(f"Error reading {filepath}: {e}")
+            return filepath, np.array([]), 0.0, 0.0, []
+        return self._scan_lines(lines, filepath)
+
+    def scan_content(self, content: str, path_hint: str = ""):
+        """
+        Same as scan_file but for in-memory content (e.g. from git show).
+        content: full file text; path_hint: path for reporting.
+        Returns (path_hint, all_entropies, mean_e, dynamic_threshold, outliers).
+        """
+        if not content:
+            return path_hint, np.array([]), 0.0, 0.0, []
+        lines = content.split("\n")
+        if lines and lines[-1] == "" and content.endswith("\n"):
+            lines = lines[:-1]
+        return self._scan_lines(lines, path_hint)
