@@ -7,6 +7,11 @@ from pathlib import Path
 
 sys.path.append(os.path.join(os.path.dirname(__file__), '..', 'discovery'))
 from discovery import run_scan
+# Project root for crok.git_history (by-author stats)
+_root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+if _root not in sys.path:
+    sys.path.insert(0, _root)
+from crok.git_history import analyze_repo
 app = Flask(__name__)
 
 scan_history = []
@@ -117,6 +122,35 @@ def view_file_report():
                            full_path=file_path,
                            risk_summary=file_risk_summary, 
                            findings=file_findings)
+
+
+@app.route('/api/stats/by-author')
+def stats_by_author():
+    """Vulnerabilities per author (from commit history, added/changed lines)."""
+    repo_path = request.args.get('path', '').strip()
+    if not repo_path:
+        return jsonify({"error": "Missing query parameter: path"}), 400
+    limit = request.args.get('limit', type=int, default=500)
+    limit = max(1, min(limit, 2000))
+    repo_path = Path(repo_path).expanduser().resolve()
+    if not repo_path.is_dir():
+        return jsonify({"error": "Path is not a directory"}), 400
+    data = analyze_repo(str(repo_path), limit=limit)
+    if data.get("error"):
+        return jsonify({"error": data["error"], "by_author": {}, "repo_root": None}), 200
+    out = {
+        "repo_root": data["repo_root"],
+        "by_author": {
+            email: {
+                "name": info["name"],
+                "total": info["total"],
+                "commits": [{"hash": h, "count": c} for h, c in info["commits"]],
+            }
+            for email, info in data["by_author"].items()
+        },
+        "commits_scanned": len(data["commits"]),
+    }
+    return jsonify(out)
 
 
 @app.route('/api/report/export')
