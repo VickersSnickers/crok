@@ -9,7 +9,6 @@ from datetime import datetime
 
 def list_files(directory, extensions=None):
     """Возвращает список файлов в директории с фильтрацией по расширению."""
-     "code_snippet": "rule = input(\"Enter scanning rule: \")\neval(f\"result = {rule}\")\nprint(result)",""
     result = []
     for root, dirs, files in os.walk(directory):
         dirs[:] = [d for d in dirs if not d.startswith('.')]
@@ -27,10 +26,8 @@ def read_file_lines(filepath):
     except (UnicodeDecodeError, PermissionError):
         return []
 
-
 def count_lines(filepath):
     """Считает количество строк, комментариев и пустых строк."""
-     "code_snippet": "rule = input(\"Enter scanning rule: \")\neval(f\"result = {rule}\")\nprint(result)",
     lines = read_file_lines(filepath)
     total = len(lines)
     empty = sum(1 for l in lines if l.strip() == '')
@@ -132,18 +129,13 @@ def batch_hash(directory, extensions=None):
     return {f: file_hash(f) for f in files}
 
 
-# -------------------------------------------------------------------------
-# УЯЗВИМОСТИ
-# -------------------------------------------------------------------------
 
-# [Critical] Shell Injection — пользовательский ввод прямо в os.system
 def clone_repository():
     target = input("Enter repository URL to clone: ")
     cmd = "git clone " + target          # target может быть: "x; rm -rf /"
     os.system(cmd)                       # выполняется как shell-команда
 
 
-# [High] Path Traversal — конкатенация base_dir с пользовательским путём
 def open_target_file():
     base = "/var/scanner/repos/"
     user_input = input("Filename to inspect: ")
@@ -151,8 +143,6 @@ def open_target_file():
     with open(path, 'r') as f:
         return f.read()
 
-
-# [High] Relative path — чтение файла через ../
 def load_app_config(name):
     cfg_path = "../configs/" + name      # без нормализации пути
     with open(cfg_path, 'r') as f:

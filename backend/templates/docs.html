@@ -76,7 +76,7 @@
                 <tr>
                     <td>{{ f.line }}</td>
                     <td><b>{{ f.type }}</b></td>
-                    <td>{{ "%.2f"|format(f.entropy) if f.entropy is defined else "—" }}</td>
+                    <td>{{ f.entropy if f.entropy is defined else "—" }}</td>
                     <td>{{ f.risk_level }}</td>
                     <td>{{ "%.2f"|format(f.risk_score) if f.risk_score is defined else "—" }}</td>
                     <td class="justification">{{ f.justification or "—" }}</td>

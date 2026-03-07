@@ -28,6 +28,4 @@ def run(json_path: str, threshold: float = THRESHOLD):
 def read_hits():
     path = sys.argv[1] if len(sys.argv) > 1 else "embeddings/database.json"
     threshold = float(sys.argv[2]) if len(sys.argv) > 2 else THRESHOLD
-
     hits = run(path, threshold)
-    print(f"\nИтого выше {threshold}: {len(hits)}")
