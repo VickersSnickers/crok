@@ -4,172 +4,335 @@
     <meta charset="UTF-8">
     <title>CROC Security</title>
     <style>
-        :root { --croc-green: #28a745; --dark: #212529; --muted: #6c757d; }
-        body { font-family: Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; margin: 0; display: flex; height: 100vh; background: #f8fbf8; }
-        .sidebar { width: 260px; background: var(--dark); color: white; display: flex; flex-direction: column; justify-content: space-between; }
-        .nav-btn { background: none; border: none; color: #ccc; padding: 15px 20px; text-align: left; width: 100%; cursor: pointer; }
-        .nav-btn.active { background: var(--croc-green); color: white; }
-        .main { flex-grow: 1; padding: 40px; overflow-y: auto; }
-        .card { background: white; padding: 25px; border-radius: 12px; box-shadow: 0 6px 20px rgba(0,0,0,0.06); margin-bottom: 20px; }
-        .btn-main { background: var(--croc-green); color: white; border: none; padding: 10px 20px; border-radius: 8px; cursor: pointer; font-weight: bold; }
+        :root { 
+            --croc-green: #28a745; 
+            --dark: #212529; 
+            --muted: #6c757d; 
+            --bg: #f8fbf8;
+        }
+        
+        body { 
+            font-family: 'Inter', -apple-system, sans-serif; 
+            margin: 0; 
+            display: flex; 
+            height: 100vh; 
+            background: var(--bg); 
+        }
+
+        /* Боковая панель */
+        .sidebar { 
+            width: 260px; 
+            background: var(--dark); 
+            color: white; 
+            display: flex; 
+            flex-direction: column; 
+            justify-content: space-between; 
+        }
+        
+        .nav-btn { 
+            background: none; 
+            border: none; 
+            color: #ccc; 
+            padding: 15px 20px; 
+            text-align: left; 
+            width: 100%; 
+            cursor: pointer; 
+            transition: 0.2s;
+        }
+        
+        .nav-btn.active { 
+            background: var(--croc-green); 
+            color: white; 
+        }
+        
+        .nav-btn:hover:not(.active) {
+            background: rgba(255,255,255,0.05);
+        }
+
+        /* Основной контент */
+        .main { 
+            flex-grow: 1; 
+            padding: 40px; 
+            overflow-y: auto; 
+        }
+        
+        .card { 
+            background: white; 
+            padding: 25px; 
+            border-radius: 12px; 
+            box-shadow: 0 6px 20px rgba(0,0,0,0.06); 
+            margin-bottom: 25px; 
+        }
+
+        h1 { margin-top: 0; color: var(--dark); }
+
+        /* Элементы управления сканированием */
+        .scan-controls { 
+            display: flex; 
+            gap: 12px; 
+            align-items: center; 
+        }
+        
+        #pathInput { 
+            padding: 12px; 
+            flex-grow: 1; 
+            border: 1px solid #ced4da; 
+            border-radius: 8px; 
+            font-size: 14px;
+        }
+        
+        .btn-main { 
+            background: var(--croc-green); 
+            color: white; 
+            border: none; 
+            padding: 12px 24px; 
+            border-radius: 8px; 
+            cursor: pointer; 
+            font-weight: bold; 
+            transition: 0.2s;
+        }
+        
+        .btn-main:hover { background: #218838; }
         .btn-main:disabled { opacity: .65; cursor: not-allowed; }
-        .hidden { display: none !important; }
-        .sidebar-footer { padding: 20px; background: #1a1d20; border-top: 1px solid #333; }
-        .docs-select { width: 100%; padding: 10px; background: #333; color: var(--croc-green); border: 1px solid var(--croc-green); border-radius: 4px; }
-        .risk-summary { display: grid; grid-template-columns: repeat(4, minmax(120px, 1fr)); gap: 12px; margin: 12px 0 4px; }
-        .risk-chip { border-radius: 8px; padding: 10px 12px; color: white; font-weight: bold; }
+
+        /* Аналитика рисков */
+        .risk-summary { 
+            display: grid; 
+            grid-template-columns: repeat(4, 1fr); 
+            gap: 15px; 
+            margin: 20px 0; 
+        }
+        
+        .risk-chip { 
+            border-radius: 10px; 
+            padding: 15px; 
+            color: white; 
+            font-weight: bold; 
+            text-align: center;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.05);
+        }
+        
         .risk-critical { background: #dc3545; }
         .risk-high { background: #fd7e14; }
         .risk-medium { background: #ffc107; color: #212529; }
         .risk-low { background: #28a745; }
+
+        /* Таблица */
         table { width: 100%; border-collapse: collapse; margin-top: 20px; }
         th, td { padding: 12px; border-bottom: 1px solid #eee; text-align: left; }
-        .scan-controls { display: flex; gap: 12px; align-items: center; }
-        #pathInput { padding: 10px; width: 50%; border: 1px solid #ced4da; border-radius: 8px; }
-        .scan-status { margin-top: 10px; color: var(--muted); font-size: 14px; min-height: 20px; }    
+        th { color: var(--muted); font-size: 13px; text-transform: uppercase; }
+
+        /* Сетка отчетов по файлам */
+        .file-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+            gap: 15px;
+            margin-top: 20px;
+        }
+        
+        .file-item {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            background: #fff;
+            border: 1px solid #e9ecef;
+            border-radius: 12px;
+            padding: 15px;
+            cursor: pointer;
+            transition: 0.2s;
+        }
+        
+        .file-item:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 8px 15px rgba(0,0,0,0.1);
+            border-color: var(--croc-green);
+        }
+        
+        .file-icon { font-size: 32px; margin-bottom: 8px; }
+        .file-label { font-size: 11px; text-align: center; word-break: break-all; font-weight: 600; }
+        .file-tag { font-size: 9px; color: var(--croc-green); text-transform: uppercase; margin-top: 5px; }
+
+        .hidden { display: none !important; }
+        .scan-status { margin-top: 15px; color: var(--muted); font-size: 14px; }
     </style>
 </head>
 <body>
 
 <div class="sidebar">
     <div class="nav-group">
-        <h2 style="padding: 0 20px; color: var(--croc-green);">CROC Security</h2>
-        <button class="nav-btn active" onclick="showSection('scanSection', this)">Сканирование</button>
-        <button class="nav-btn" onclick="showSection('historySection', this)">История</button>
+        <h2 style="padding: 0 20px; color: var(--croc-green); margin-bottom: 30px;">CROC Security</h2>
+        <button class="nav-btn active" onclick="showSection('scanSection', this)">🔍 Сканирование</button>
+        <button class="nav-btn" onclick="showSection('historySection', this)">📜 История</button>
     </div>
-
-    <div class="sidebar-footer">
-        <select id="docsSelect" class="docs-select" onchange="if(this.value) window.open(this.value, '_blank');">
-            <option value="" disabled selected>Документация (сначала выполните сканирование)</option>
-        </select>
+    <div style="padding: 20px; font-size: 12px; color: #666; border-top: 1px solid #333;">
+        Версия системы: 2.1.0
     </div>
 </div>
 
 <div class="main">
     <div id="scanSection" class="section">
         <div class="card">
-            <h1>Сканирование кода</h1>
+            <h1>Аналитика проекта</h1>
             <div class="scan-controls">
-                <input type="text" id="pathInput" placeholder="Путь к папке...">
-                <button id="scanBtn" class="btn-main" onclick="runScan()">Начать</button>
+                <input type="text" id="pathInput" placeholder="Путь к локальному репозиторию...">
+                <button id="scanBtn" class="btn-main" onclick="runScan()">Начать анализ</button>
             </div>
-            <div id="scanStatus" class="scan-status">Готов к запуску сканирования.</div>
+            <div id="scanStatus" class="scan-status">Готов к работе.</div>
         </div>
+
         <div id="resultsCard" class="card hidden">
-            <div style="display: flex; justify-content: space-between;">
-                <h3>Найдено</h3>
-                <button class="btn-main" style="background:#444" onclick="location.href='/api/report/export'">Отчет</button>
+            <div style="display: flex; justify-content: space-between; align-items: center;">
+                <h3>Общая аналитика рисков</h3>
+                <button class="btn-main" style="background:#444" onclick="location.href='/api/report/export'">Полный отчет (.txt)</button>
             </div>
+            
             <div class="risk-summary">
                 <div class="risk-chip risk-critical">Critical: <span id="riskCritical">0</span></div>
                 <div class="risk-chip risk-high">High: <span id="riskHigh">0</span></div>
                 <div class="risk-chip risk-medium">Medium: <span id="riskMedium">0</span></div>
                 <div class="risk-chip risk-low">Low: <span id="riskLow">0</span></div>
             </div>
-            <table id="resTable">
-                <thead><tr><th>Файл</th><th>Строка</th><th>Тип</th><th>Риск</th><th>Score</th></tr></thead>
+
+            <table>
+                <thead>
+                    <tr><th>Файл</th><th>Тип</th><th>Уровень</th><th>Score</th></tr>
+                </thead>
                 <tbody id="resBody"></tbody>
             </table>
+        </div>
+
+        <div id="fileReportsCard" class="card hidden">
+            <h3>Индивидуальные отчеты по файлам</h3>
+            <p style="font-size: 14px; color: var(--muted);">Нажмите на файл, чтобы открыть его детальную аналитику</p>
+            <div id="fileGrid" class="file-grid"></div>
         </div>
     </div>
 
     <div id="historySection" class="section hidden">
         <div class="card">
-            <h1>История</h1>
-            <table>
-                <thead><tr><th>Дата</th><th>Путь</th><th>Найдено</th><th>Critical</th><th>High</th><th>Medium</th><th>Low</th></tr></thead>
+            <h1>История сканирований</h1>
+            <table id="historyTable">
+                <thead>
+                    <tr><th>Дата</th><th>Путь</th><th>Найдено</th><th>Crit.</th><th>High</th><th>Med.</th><th>Low</th></tr>
+                </thead>
                 <tbody id="histBody"></tbody>
             </table>
         </div>
     </div>
 </div>
 
-
-
 <script>
-
-    function updateDocsSelect(files) {
-        const docsSelect = document.getElementById('docsSelect');
-        docsSelect.innerHTML = '';
-
-        const placeholder = document.createElement('option');
-        placeholder.value = '';
-        placeholder.disabled = true;
-        placeholder.selected = true;
-
-        if (!files.length) {
-            placeholder.textContent = 'Файлы не найдены';
-            docsSelect.appendChild(placeholder);
-            return;
-        }
-
-        placeholder.textContent = 'Документация';
-        docsSelect.appendChild(placeholder);
-
-        files.forEach((file) => {
-            const option = document.createElement('option');
-            option.value = `/docs/${encodeURIComponent(file).replace(/%2F/g, '/')}`;
-            option.textContent = file;
-            docsSelect.appendChild(option);
-        });
-    }
-
+    // Функция переключения разделов
     function showSection(id, btn) {
         document.querySelectorAll('.section').forEach(s => s.classList.add('hidden'));
         document.getElementById(id).classList.remove('hidden');
         document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
         btn.classList.add('active');
-        if(id === 'historySection') {
-            fetch('/api/history').then(r => r.json()).then(data => {
-                document.getElementById('histBody').innerHTML = data.map(h => {
-                    const rs = h.risk_summary || {};
-                    return `<tr><td>${h.date}</td><td>${h.path}</td><td>${h.found}</td><td>${rs.Critical || 0}</td><td>${rs.High || 0}</td><td>${rs.Medium || 0}</td><td>${rs.Low || 0}</td></tr>`;
-                }).join('');
-            });
-        }
+        
+        if(id === 'historySection') loadHistory();
     }
 
-    function runScan() {
-        const path = document.getElementById('pathInput').value;
-        const scanBtn = document.getElementById('scanBtn');
-        const scanStatus = document.getElementById('scanStatus');
+    // Загрузка истории
+    function loadHistory() {
+        fetch('/api/history').then(r => r.json()).then(data => {
+            const body = document.getElementById('histBody');
+            body.innerHTML = data.map(h => {
+                const rs = h.risk_summary || {};
+                return `<tr>
+                    <td>${h.date}</td>
+                    <td style="font-size:12px;">${h.path}</td>
+                    <td><b>${h.found}</b></td>
+                    <td style="color:#dc3545">${rs.Critical || 0}</td>
+                    <td style="color:#fd7e14">${rs.High || 0}</td>
+                    <td style="color:#ffc107">${rs.Medium || 0}</td>
+                    <td style="color:#28a745">${rs.Low || 0}</td>
+                </tr>`;
+            }).join('');
+        });
+    }
 
-        if (!path.trim()) {
-            scanStatus.textContent = 'Укажите путь к папке для сканирования.';
+    // Генерация сетки файлов
+    function generateFileReports(files) {
+        const grid = document.getElementById('fileGrid');
+        const card = document.getElementById('fileReportsCard');
+        grid.innerHTML = '';
+
+        if (!files || files.length === 0) {
+            card.classList.add('hidden');
             return;
         }
 
-        scanBtn.disabled = true;
-        scanBtn.textContent = 'Сканирование...';
-        scanStatus.textContent = 'Выполняется сканирование, пожалуйста подождите...';
+        card.classList.remove('hidden');
+        files.forEach(filePath => {
+            const fileName = filePath.split(/[\\/]/).pop();
+            const item = document.createElement('div');
+            item.className = 'file-item';
+            item.onclick = () => window.open(`/api/docs/view?path=${encodeURIComponent(filePath)}`, '_blank');
+            
+            item.innerHTML = `
+                <div class="file-icon">📄</div>
+                <div class="file-label">${fileName}</div>
+                <div class="file-tag">отчет</div>
+            `;
+            grid.appendChild(item);
+        });
+    }
+
+    // Запуск сканирования
+    function runScan() {
+        const path = document.getElementById('pathInput').value;
+        const btn = document.getElementById('scanBtn');
+        const status = document.getElementById('scanStatus');
+
+        if (!path.trim()) {
+            alert("Пожалуйста, введите путь к проекту");
+            return;
+        }
+
+        btn.disabled = true;
+        btn.textContent = 'Анализ...';
+        status.textContent = 'Идет сканирование файлов проекта...';
+
         fetch('/api/scan', {
             method: 'POST',
             headers: {'Content-Type': 'application/json'},
             body: JSON.stringify({path: path})
-        }).then(async r => ({ok: r.ok, payload: await r.json()})).then(({ok, payload}) => {
-            if (!ok) {
-                throw new Error(payload.error || 'Ошибка сканирования');
-            }
+        })
+        .then(r => r.json())
+        .then(data => {
+            if(data.error) throw new Error(data.error);
 
-            const data = payload;
+            // Показываем общую аналитику
             document.getElementById('resultsCard').classList.remove('hidden');
+            const rs = data.risk_summary || {};
+            document.getElementById('riskCritical').textContent = rs.Critical || 0;
+            document.getElementById('riskHigh').textContent = rs.High || 0;
+            document.getElementById('riskMedium').textContent = rs.Medium || 0;
+            document.getElementById('riskLow').textContent = rs.Low || 0;
 
-            const summary = data.risk_summary || {};
-            document.getElementById('riskCritical').textContent = summary.Critical || 0;
-            document.getElementById('riskHigh').textContent = summary.High || 0;
-            document.getElementById('riskMedium').textContent = summary.Medium || 0;
-            document.getElementById('riskLow').textContent = summary.Low || 0;
-            document.getElementById('resBody').innerHTML = data.findings.map(f => 
-            `<tr><td>${f.file || ''}</td><td>${f.line || ''}</td><td>${f.type || ''}</td><td>${f.risk_level || ''}</td><td>${f.risk_score || ''}</td></tr>`).join('');
-            updateDocsSelect(data.project_files || []);
-            scanStatus.textContent = `Сканирование завершено. Найдено: ${(data.findings || []).length}.`;
-        }).catch((error) => {
-            scanStatus.textContent = error.message || 'Ошибка при запуске сканирования. Проверьте путь и попробуйте снова.';
-        }).finally(() => {
-            scanBtn.disabled = false;
-            scanBtn.textContent = 'Начать';
+            document.getElementById('resBody').innerHTML = (data.findings || []).map(f => `
+                <tr>
+                    <td style="font-size:11px;">${f.file}</td>
+                    <td><b>${f.type}</b></td>
+                    <td>${f.risk_level}</td>
+                    <td>${f.risk_score ? f.risk_score.toFixed(2) : '0.00'}</td>
+                </tr>
+            `).join('');
+
+            // Генерируем иконки файлов
+            generateFileReports(data.project_files || []);
+            
+            status.textContent = `Анализ завершен. Найдено угроз: ${data.findings.length}.`;
+        })
+        .catch(err => {
+            status.textContent = 'Ошибка: ' + err.message;
+        })
+        .finally(() => {
+            btn.disabled = false;
+            btn.textContent = 'Начать анализ';
         });
     }
 </script>
+
 </body>
 </html>

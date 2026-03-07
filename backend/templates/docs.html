@@ -2,23 +2,62 @@
 <html lang="ru">
 <head>
     <meta charset="UTF-8">
-    <title>{{ title }} - CROC Security</title>
+    <title>Отчет: {{ title }} - CROC Security</title>
     <style>
-        body { font-family: Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; margin: 0; background: #f8fbf8; color: #212529; }
-        .container { max-width: 1100px; margin: 24px auto; padding: 0 20px 20px; }
-        h1 { margin-bottom: 16px; }
-        .actions { margin-bottom: 16px; }
-        .btn { display: inline-block; background: #28a745; color: #fff; padding: 8px 14px; border-radius: 6px; text-decoration: none; }
-        pre { background: #fff; border-radius: 10px; border: 1px solid #e9ecef; padding: 16px; white-space: pre-wrap; word-wrap: break-word; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.04); }
+        :root { --croc-green: #28a745; --dark: #212529; }
+        body { font-family: Inter, sans-serif; margin: 0; background: #f8fbf8; color: #212529; padding: 40px; }
+        .container { max-width: 1100px; margin: 0 auto; }
+        .card { background: white; padding: 25px; border-radius: 12px; box-shadow: 0 6px 20px rgba(0,0,0,0.06); margin-bottom: 20px; }
+        
+        /* Копируем стили аналитики из index.html */
+        .risk-summary { display: grid; grid-template-columns: repeat(4, minmax(120px, 1fr)); gap: 12px; margin: 20px 0; }
+        .risk-chip { border-radius: 8px; padding: 12px; color: white; font-weight: bold; text-align: center; }
+        .risk-critical { background: #dc3545; }
+        .risk-high { background: #fd7e14; }
+        .risk-medium { background: #ffc107; color: #212529; }
+        .risk-low { background: #28a745; }
+
+        table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+        th, td { padding: 12px; border-bottom: 1px solid #eee; text-align: left; }
+        .btn-back { display: inline-block; background: var(--dark); color: white; padding: 10px 20px; border-radius: 8px; text-decoration: none; margin-bottom: 20px; }
     </style>
 </head>
 <body>
 <div class="container">
-    <div class="actions">
-        <a href="/" class="btn">← На главную</a>
+    <a href="javascript:window.close()" class="btn-back">← Закрыть отчет</a>
+    
+    <div class="card">
+        <h1>Файл: {{ title }}</h1>
+        <p style="color: #666;">Полный путь: {{ full_path }}</p>
+
+        <div class="risk-summary">
+            <div class="risk-chip risk-critical">Critical: {{ risk_summary.Critical }}</div>
+            <div class="risk-chip risk-high">High: {{ risk_summary.High }}</div>
+            <div class="risk-chip risk-medium">Medium: {{ risk_summary.Medium }}</div>
+            <div class="risk-chip risk-low">Low: {{ risk_summary.Low }}</div>
+        </div>
+
+        <table>
+            <thead>
+                <tr>
+                    <th>Строка</th>
+                    <th>Тип уязвимости</th>
+                    <th>Риск</th>
+                    <th>Score</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for f in findings %}
+                <tr>
+                    <td>{{ f.line }}</td>
+                    <td><b>{{ f.type }}</b></td>
+                    <td>{{ f.risk_level }}</td>
+                    <td>{{ f.risk_score|round(2) }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
     </div>
-    <h1>{{ title }}</h1>
-    <pre>{{ content }}</pre>
 </div>
 </body>
 </html>
