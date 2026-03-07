@@ -120,10 +120,12 @@ def view_file_report():
         "Low": sum(1 for r in file_findings if r.get("risk_level") == "Low"),
     }
 
-    return render_template('docs.html', 
-                           title=os.path.basename(file_path), 
+    scan_path = last_scan.get('path', '') or ''
+    return render_template('docs.html',
+                           title=os.path.basename(file_path),
                            full_path=file_path,
-                           risk_summary=file_risk_summary, 
+                           scan_path=scan_path,
+                           risk_summary=file_risk_summary,
                            findings=file_findings)
 
 
@@ -141,16 +143,28 @@ def stats_by_author():
     data = analyze_repo(str(repo_path), limit=limit)
     if data.get("error"):
         return jsonify({"error": data["error"], "by_author": {}, "repo_root": None}), 200
+    commits_by_hash = {c["hash"]: c for c in data["commits"]}
     out = {
         "repo_root": data["repo_root"],
         "by_author": {
             email: {
                 "name": info["name"],
                 "total": info["total"],
-                "commits": [{"hash": h, "count": c} for h, c in info["commits"]],
+                "commits": [
+                    {
+                        "hash": h,
+                        "count": c,
+                        "risk_breakdown": commits_by_hash.get(h, {}).get("risk_breakdown", {}),
+                        "files_touched": commits_by_hash.get(h, {}).get("files_touched", 0),
+                        "lines_added": commits_by_hash.get(h, {}).get("lines_added", 0),
+                        "avg_risk_score": commits_by_hash.get(h, {}).get("avg_risk_score", 0),
+                    }
+                    for h, c in info["commits"]
+                ],
             }
             for email, info in data["by_author"].items()
         },
+        "commits": data["commits"],
         "commits_scanned": len(data["commits"]),
     }
     return jsonify(out)
@@ -183,9 +197,85 @@ def export_report():
             f"{f.get('match', f.get('token',''))} | "
             f"risk={f.get('risk_level', '?')} ({f.get('risk_score', 0):.2f})"
         )
+        if f.get('entropy') is not None:
+            lines.append(f"      entropy={f.get('entropy'):.4f}")
+        if f.get('justification'):
+            lines.append(f"      justification: {f.get('justification')}")
+        if f.get('remediation_steps'):
+            lines.append(f"      remediation: {f.get('remediation_steps')[:200]}")
+        lines.append("")
+
+    try:
+        from embeddings.search import chunk_counts_by_file
+        scan_path_abs = str(Path(last.get("path", "") or "").expanduser().resolve())
+        if scan_path_abs:
+            chunks = chunk_counts_by_file(scan_path_abs)
+            if chunks:
+                lines.extend(["", "Semantic index (chunks per file):", ""])
+                for path, count in sorted(chunks.items(), key=lambda x: -x[1]):
+                    lines.append(f"  {path}: {count}")
+                lines.append("")
+    except Exception:
+        pass
 
     mem = io.BytesIO("\n".join(lines).encode("utf-8"))
     return send_file(mem, as_attachment=True, download_name="report.txt", mimetype="text/plain")
+
+
+@app.route('/api/scan/embedding-stats')
+def embedding_stats():
+    """Chunk counts per file from Qdrant for the given repo path. Returns {} if Qdrant unavailable."""
+    path = request.args.get('path', '').strip()
+    if not path:
+        return jsonify({"chunks_by_file": {}, "total_chunks": 0, "error": "Missing path"}), 400
+    path = str(Path(path).expanduser().resolve())
+    try:
+        from embeddings.search import chunk_counts_by_file
+        counts = chunk_counts_by_file(path)
+    except Exception as e:
+        return jsonify({"chunks_by_file": {}, "total_chunks": 0, "error": str(e)})
+    total = sum(counts.values())
+    return jsonify({"chunks_by_file": counts, "total_chunks": total})
+
+
+@app.route('/report')
+def show_report():
+    """Full report page: risk summary, entropy, all findings (requires prior scan)."""
+    if not scan_history:
+        return "Сначала выполните сканирование.", 404
+    last = scan_history[-1]
+    details = last.get("details", [])
+    entropies = [f["entropy"] for f in details if f.get("entropy") is not None]
+    avg_entropy = sum(entropies) / len(entropies) if entropies else None
+    buckets = [3.5, 4, 4.5, 5, 5.5, 6]
+    entropy_bucket_list = []
+    for i, high in enumerate(buckets):
+        lo = buckets[i - 1] if i else 0
+        cnt = sum(1 for e in entropies if lo <= e < high)
+        entropy_bucket_list.append({"low": lo, "high": high, "count": cnt})
+    chunks_by_file = {}
+    total_chunks = 0
+    try:
+        from embeddings.search import chunk_counts_by_file
+        scan_path_abs = str(Path(last.get("path", "") or "").expanduser().resolve())
+        if scan_path_abs:
+            chunks_by_file = chunk_counts_by_file(scan_path_abs)
+            total_chunks = sum(chunks_by_file.values())
+    except Exception:
+        pass
+    chunks_sorted = sorted(chunks_by_file.items(), key=lambda x: -x[1]) if chunks_by_file else []
+    return render_template(
+        "report.html",
+        scan=last,
+        risk_summary=last.get("risk_summary") or {},
+        details=details,
+        avg_entropy=avg_entropy,
+        entropy_buckets=entropy_bucket_list,
+        scan_path=last.get("path", ""),
+        chunks_by_file=chunks_by_file,
+        chunks_sorted=chunks_sorted,
+        total_chunks=total_chunks,
+    )
 
 
 @app.route('/commits')
@@ -198,8 +288,28 @@ def show_commits():
         return "Указанный путь не является git-репозиторием", 400
     limit = request.args.get('limit', type=int, default=100)
     limit = max(1, min(limit, 500))
-    commits_data = get_commits_list(repo_root, limit=limit)
-    return render_template('commits.html', commits=commits_data, path=project_path)
+    with_metrics = request.args.get('metrics', '').lower() in ('1', 'true', 'yes')
+    if with_metrics:
+        limit_metrics = min(limit, 50)
+        data = analyze_repo(str(repo_root), limit=limit_metrics)
+        if data.get("error"):
+            commits_data = get_commits_list(repo_root, limit=limit)
+            metrics_by_hash = {}
+        else:
+            metrics_by_hash = {c["hash"]: c for c in data["commits"]}
+            commits_list = get_commits_list(repo_root, limit=limit_metrics)
+            for c in commits_list:
+                full_sha = c.get("full_sha") or c.get("sha")
+                m = metrics_by_hash.get(full_sha) or {}
+                c["count"] = m.get("count", 0)
+                c["risk_breakdown"] = m.get("risk_breakdown", {"Critical": 0, "High": 0, "Medium": 0, "Low": 0})
+                c["files_touched"] = m.get("files_touched", 0)
+                c["lines_added"] = m.get("lines_added", 0)
+                c["avg_risk_score"] = m.get("avg_risk_score", 0)
+            commits_data = commits_list
+    else:
+        commits_data = get_commits_list(repo_root, limit=limit)
+    return render_template('commits.html', commits=commits_data, path=project_path, with_metrics=with_metrics)
 
 if __name__ == '__main__':
     app.run(host="0.0.0.0", port=5000, debug=os.environ.get("FLASK_DEBUG", "0") == "1")

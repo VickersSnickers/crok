@@ -26,6 +26,8 @@ rule_levels:
   # Low: подозрительные строки, высокая энтропия
   high-entropy: Low
   base64-suspicious: Low
+  # Семантическая похожесть на секрет/ошибку (embedding)
+  semantic-secret: Medium
   default: Medium
 
 # Множители по типу файла (повышают риск)
