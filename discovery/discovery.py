@@ -6,12 +6,11 @@
 
 import argparse
 import os
-import sys
 
-sys.path.append(os.path.join(os.path.dirname(__file__), '..'))
-from entropy import Eresult
-from risk_scorer import score_entropy_result
-from embeddings.search import read_embedding
+from embeddings.search import read_embedding, recall_similar_to_secrets
+from entropy.entropy import Eresult
+from risk_scorer import score_entropy_result, score_many
+from risk_scorer.models import Match
 
 
 DEFAULT_TEXT_EXTENSIONS = {
@@ -95,6 +94,46 @@ def scan(repo_root: str, extensions: set[str]) -> list[dict]:
 
         read_embedding(filepath)
 
+        # Семантический поиск: фрагменты, похожие на секреты/ошибки
+        try:
+            semantic_matches = recall_similar_to_secrets(
+                filepath,
+                limit_per_query=15,
+                score_threshold=0.5,
+            )
+            if semantic_matches:
+                matches_for_scorer = []
+                for m in semantic_matches:
+                    payload = m.payload or {}
+                    line_num = payload.get("line") or 0
+                    content = (payload.get("content") or "")[:200]
+                    matches_for_scorer.append(
+                        Match.from_discovery_finding(
+                            rel_path,
+                            line_num,
+                            content.replace("\n", " ").strip(),
+                            "semantic_secret",
+                            file_context=content,
+                        )
+                    )
+                for finding in score_many(matches_for_scorer):
+                    o = finding.match
+                    line = o.line if o else 0
+                    print(f"    📍 строка {line}: [{finding.risk_level.value}] (embedding) похоже на секрет/ошибку")
+                    all_findings.append({
+                        "file": rel_path,
+                        "line": line,
+                        "match": (o.raw_match if o else "")[:100],
+                        "type": "semantic_secret",
+                        "entropy": None,
+                        "risk_score": finding.risk_score,
+                        "risk_level": finding.risk_level.value,
+                        "justification": finding.justification,
+                        "remediation_steps": finding.remediation_steps,
+                    })
+        except Exception as e:
+            print(f"    [embedding skip] {rel_path}: {e}")
+
         result = Eresult().scan(filepath)
         if result is None:
             continue
@@ -161,4 +200,4 @@ def main(argv: list[str] | None = None) -> int:
     return 1 if findings else 0
 
 if __name__ == "__main__":
-    sys.exit(main())
+    raise SystemExit(main())

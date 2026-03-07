@@ -2,165 +2,176 @@
 <html lang="ru">
 <head>
     <meta charset="UTF-8">
-    <title>CROC Security</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>CROK Security</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600&display=swap" rel="stylesheet">
     <style>
-        :root { 
-            --croc-green: #28a745; 
-            --dark: #212529; 
-            --muted: #6c757d; 
-            --bg: #f8fbf8;
+        :root {
+            --black: #0d0d0d;
+            --dark: #1a1a1a;
+            --white: #ffffff;
+            --muted: #6b7280;
+            --border: #e5e7eb;
+            --bg: #f5f5f5;
+            --toxic-green: #22c55e;
+            --toxic-dim: rgba(34, 197, 94, 0.15);
+            --toxic-border: rgba(34, 197, 94, 0.4);
+            --green-strong: rgba(34, 197, 94, 0.9);
+            --green-low: rgba(34, 197, 94, 0.35);
+            --green-mid: rgba(34, 197, 94, 0.6);
         }
-        
-        body { 
-            font-family: 'Inter', -apple-system, sans-serif; 
-            margin: 0; 
-            display: flex; 
-            height: 100vh; 
-            background: var(--bg); 
+        body {
+            font-family: 'Outfit', -apple-system, BlinkMacSystemFont, sans-serif;
+            margin: 0;
+            display: flex;
+            height: 100vh;
+            background: var(--bg);
+            color: var(--dark);
         }
-
-        /* Боковая панель */
-        .sidebar { 
-            width: 260px; 
-            background: var(--dark); 
-            color: white; 
-            display: flex; 
-            flex-direction: column; 
-            justify-content: space-between; 
+        .sidebar {
+            width: 260px;
+            background: var(--black);
+            color: var(--white);
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
         }
-        
-        .nav-btn { 
-            background: none; 
-            border: none; 
-            color: #ccc; 
-            padding: 15px 20px; 
-            text-align: left; 
-            width: 100%; 
-            cursor: pointer; 
+        .nav-btn {
+            background: none;
+            border: none;
+            color: #aaa;
+            padding: 15px 20px;
+            text-align: left;
+            width: 100%;
+            cursor: pointer;
             transition: 0.2s;
         }
-        
-        .nav-btn.active { 
-            background: var(--croc-green); 
-            color: white; 
+        .nav-btn.active {
+            background: var(--toxic-green);
+            color: var(--white);
         }
-        
         .nav-btn:hover:not(.active) {
             background: rgba(255,255,255,0.05);
         }
-
-        /* Основной контент */
-        .main { 
-            flex-grow: 1; 
-            padding: 40px; 
-            overflow-y: auto; 
+        .main {
+            flex-grow: 1;
+            padding: 40px;
+            overflow-y: auto;
         }
-        
-        .card { 
-            background: white; 
-            padding: 25px; 
-            border-radius: 12px; 
-            box-shadow: 0 6px 20px rgba(0,0,0,0.06); 
-            margin-bottom: 25px; 
+        .card {
+            background: var(--white);
+            padding: 25px;
+            border-radius: 12px;
+            box-shadow: 0 2px 12px rgba(0,0,0,0.06);
+            margin-bottom: 25px;
+            border: 1px solid var(--border);
         }
-
-        h1 { margin-top: 0; color: var(--dark); }
-
-        /* Элементы управления сканированием */
-        .scan-controls { 
-            display: flex; 
-            gap: 12px; 
-            align-items: center; 
+        h1, h3 { margin-top: 0; color: var(--dark); }
+        .scan-controls {
+            display: flex;
+            gap: 12px;
+            align-items: center;
         }
-        
-        #pathInput { 
-            padding: 12px; 
-            flex-grow: 1; 
-            border: 1px solid #ced4da; 
-            border-radius: 8px; 
+        #pathInput {
+            padding: 12px 16px;
+            flex-grow: 1;
+            border: 1px solid var(--border);
+            border-radius: 8px;
             font-size: 14px;
+            background: var(--white);
         }
-        
-        .btn-main { 
-            background: var(--croc-green); 
-            color: white; 
-            border: none; 
-            padding: 12px 24px; 
-            border-radius: 8px; 
-            cursor: pointer; 
-            font-weight: bold; 
+        #pathInput:focus { outline: none; border-color: var(--toxic-border); }
+        .btn-main {
+            background: var(--toxic-green);
+            color: var(--white);
+            border: none;
+            padding: 12px 24px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: 600;
             transition: 0.2s;
         }
-        
-        .btn-main:hover { background: #218838; }
+        .btn-main:hover { background: var(--green-strong); }
+        .btn-main.secondary { background: var(--dark); }
+        .btn-main.secondary:hover { background: #333; }
         .btn-main:disabled { opacity: .65; cursor: not-allowed; }
 
-        /* Аналитика рисков */
-        .risk-summary { 
-            display: grid; 
-            grid-template-columns: repeat(4, 1fr); 
-            gap: 15px; 
-            margin: 20px 0; 
+        .risk-summary {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 15px;
+            margin: 20px 0;
         }
-        
-        .risk-chip { 
-            border-radius: 10px; 
-            padding: 15px; 
-            color: white; 
-            font-weight: bold; 
+        .risk-chip {
+            border-radius: 10px;
+            padding: 15px;
+            color: var(--white);
+            font-weight: bold;
             text-align: center;
-            box-shadow: 0 4px 6px rgba(0,0,0,0.05);
+            border: 1px solid transparent;
         }
-        
-        .risk-critical { background: #dc3545; }
-        .risk-high { background: #fd7e14; }
-        .risk-medium { background: #ffc107; color: #212529; }
-        .risk-low { background: #28a745; }
+        .risk-critical { background: var(--green-strong); }
+        .risk-high { background: var(--green-mid); }
+        .risk-medium { background: var(--green-low); color: var(--dark); }
+        .risk-low { background: var(--toxic-dim); color: var(--dark); border-color: var(--toxic-border); }
 
-        /* Таблица */
         table { width: 100%; border-collapse: collapse; margin-top: 20px; }
-        th, td { padding: 12px; border-bottom: 1px solid #eee; text-align: left; }
+        th, td { padding: 12px; border-bottom: 1px solid var(--border); text-align: left; }
         th { color: var(--muted); font-size: 13px; text-transform: uppercase; }
 
-        /* Сетка отчетов по файлам */
         .file-grid {
             display: grid;
             grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
             gap: 15px;
             margin-top: 20px;
         }
-        
         .file-item {
             display: flex;
             flex-direction: column;
             align-items: center;
-            background: #fff;
-            border: 1px solid #e9ecef;
+            background: var(--white);
+            border: 1px solid var(--border);
             border-radius: 12px;
             padding: 15px;
             cursor: pointer;
             transition: 0.2s;
         }
-        
         .file-item:hover {
-            transform: translateY(-5px);
-            box-shadow: 0 8px 15px rgba(0,0,0,0.1);
-            border-color: var(--croc-green);
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(0,0,0,0.08);
+            border-color: var(--toxic-border);
+            background: var(--toxic-dim);
         }
-        
         .file-icon { font-size: 32px; margin-bottom: 8px; }
         .file-label { font-size: 11px; text-align: center; word-break: break-all; font-weight: 600; }
-        .file-tag { font-size: 9px; color: var(--croc-green); text-transform: uppercase; margin-top: 5px; }
+        .file-tag { font-size: 9px; color: var(--toxic-green); text-transform: uppercase; margin-top: 5px; }
 
         .hidden { display: none !important; }
         .scan-status { margin-top: 15px; color: var(--muted); font-size: 14px; }
+        .card-subtitle { font-size: 14px; color: var(--muted); margin: 20px 0 10px; font-weight: 600; }
+        .risk-bar-card .risk-bar-wrap { margin: 10px 0 24px; }
+        .risk-bar-labels { display: flex; gap: 0; font-size: 11px; color: var(--muted); margin-bottom: 4px; }
+        .risk-bar-labels span { flex: 1; }
+        .risk-bar-track { display: flex; height: 24px; border-radius: 8px; overflow: hidden; background: var(--border); }
+        .risk-bar { transition: width 0.3s; min-width: 0; }
+        .risk-bar-crit { background: var(--green-strong); }
+        .risk-bar-high { background: var(--green-mid); }
+        .risk-bar-mid { background: var(--green-low); }
+        .risk-bar-low { background: var(--toxic-dim); border: 1px solid var(--toxic-border); }
+        .entropy-summary { margin-bottom: 20px; }
+        .entropy-avg { font-size: 14px; color: var(--dark); margin: 0 0 10px; }
+        .entropy-buckets { display: flex; gap: 8px; align-items: flex-end; flex-wrap: wrap; }
+        .entropy-bucket { width: 36px; background: var(--toxic-dim); border: 1px solid var(--toxic-border); border-radius: 4px; text-align: center; font-size: 10px; color: var(--dark); }
+        .entropy-bucket span { display: block; margin-top: 4px; }
     </style>
 </head>
 <body>
 
 <div class="sidebar">
     <div class="nav-group">
-        <h2 style="padding: 0 20px; color: var(--croc-green); margin-bottom: 30px;">CROC Security</h2>
+        <h2 style="padding: 0 20px; color: var(--toxic-green); margin-bottom: 30px;">CROK Security</h2>
         <button class="nav-btn active" onclick="showSection('scanSection', this)">🔍 Сканирование</button>
         <button class="nav-btn" onclick="showSection('historySection', this)">📜 История</button>
         <button class="nav-btn" onclick="openCommits()">🌿 Коммиты</button>
@@ -182,9 +193,12 @@
         </div>
 
         <div id="resultsCard" class="card hidden">
-            <div style="display: flex; justify-content: space-between; align-items: center;">
+            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
                 <h3>Общая аналитика рисков</h3>
-                <button class="btn-main" style="background:#444" onclick="location.href='/api/report/export'">Полный отчет (.txt)</button>
+                <div style="display: flex; gap: 8px;">
+                    <button class="btn-main secondary" onclick="location.href='/report'">Полный отчёт</button>
+                    <button class="btn-main secondary" onclick="location.href='/api/report/export'">Скачать .txt</button>
+                </div>
             </div>
             
             <div class="risk-summary">
@@ -194,9 +208,36 @@
                 <div class="risk-chip risk-low">Low: <span id="riskLow">0</span></div>
             </div>
 
+            <div id="riskBarCard" class="risk-bar-card hidden">
+                <h4 class="card-subtitle">Распределение по уровням риска</h4>
+                <div class="risk-bar-wrap">
+                    <div class="risk-bar-labels">
+                        <span>Critical</span><span>High</span><span>Medium</span><span>Low</span>
+                    </div>
+                    <div class="risk-bar-track">
+                        <div id="barCritical" class="risk-bar risk-bar-crit" style="width:0%"></div>
+                        <div id="barHigh" class="risk-bar risk-bar-high" style="width:0%"></div>
+                        <div id="barMedium" class="risk-bar risk-bar-mid" style="width:0%"></div>
+                        <div id="barLow" class="risk-bar risk-bar-low" style="width:0%"></div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="entropyCard" class="entropy-summary hidden">
+                <h4 class="card-subtitle">Энтропия (средняя и распределение)</h4>
+                <p class="entropy-avg">Средняя энтропия находок: <strong id="entropyAvg">—</strong></p>
+                <div class="entropy-buckets" id="entropyBuckets"></div>
+            </div>
+
+            <div id="embeddingCard" class="entropy-summary hidden">
+                <h4 class="card-subtitle">Семантический индекс</h4>
+                <p class="entropy-avg">Всего чанков: <strong id="embeddingTotal">0</strong></p>
+                <p style="font-size: 12px; color: var(--muted);" id="embeddingNote"></p>
+            </div>
+
             <table>
                 <thead>
-                    <tr><th>Файл</th><th>Тип</th><th>Уровень</th><th>Score</th></tr>
+                    <tr><th>Файл</th><th>Тип</th><th>Энтропия</th><th>Уровень</th><th>Score</th><th>Обоснование</th></tr>
                 </thead>
                 <tbody id="resBody"></tbody>
             </table>
@@ -250,17 +291,17 @@
                     <td>${h.date}</td>
                     <td style="font-size:12px;">${h.path}</td>
                     <td><b>${h.found}</b></td>
-                    <td style="color:#dc3545">${rs.Critical || 0}</td>
-                    <td style="color:#fd7e14">${rs.High || 0}</td>
-                    <td style="color:#ffc107">${rs.Medium || 0}</td>
-                    <td style="color:#28a745">${rs.Low || 0}</td>
+                    <td>${rs.Critical || 0}</td>
+                    <td>${rs.High || 0}</td>
+                    <td>${rs.Medium || 0}</td>
+                    <td>${rs.Low || 0}</td>
                 </tr>`;
             }).join('');
         });
     }
 
-    // Генерация сетки файлов
-    function generateFileReports(files) {
+    // Генерация сетки файлов (опционально с findings для счётчика по файлу)
+    function generateFileReports(files, findings) {
         const grid = document.getElementById('fileGrid');
         const card = document.getElementById('fileReportsCard');
         grid.innerHTML = '';
@@ -270,17 +311,23 @@
             return;
         }
 
+        const countByFile = {};
+        (findings || []).forEach(f => {
+            const p = f.file || '';
+            countByFile[p] = (countByFile[p] || 0) + 1;
+        });
+
         card.classList.remove('hidden');
         files.forEach(filePath => {
             const fileName = filePath.split(/[\\/]/).pop();
+            const count = countByFile[filePath] || 0;
             const item = document.createElement('div');
             item.className = 'file-item';
             item.onclick = () => window.open(`/api/docs/view?path=${encodeURIComponent(filePath)}`, '_blank');
-            
             item.innerHTML = `
                 <div class="file-icon">📄</div>
                 <div class="file-label">${fileName}</div>
-                <div class="file-tag">отчет</div>
+                <div class="file-tag">${count ? count + ' находок' : 'отчет'}</div>
             `;
             grid.appendChild(item);
         });
@@ -318,19 +365,70 @@
             document.getElementById('riskMedium').textContent = rs.Medium || 0;
             document.getElementById('riskLow').textContent = rs.Low || 0;
 
-            document.getElementById('resBody').innerHTML = (data.findings || []).map(f => `
+            const findings = data.findings || [];
+            document.getElementById('resBody').innerHTML = findings.map(f => `
                 <tr>
                     <td style="font-size:11px;">${f.file}</td>
                     <td><b>${f.type}</b></td>
+                    <td>${f.entropy != null ? Number(f.entropy).toFixed(2) : '—'}</td>
                     <td>${f.risk_level}</td>
-                    <td>${f.risk_score ? f.risk_score.toFixed(2) : '0.00'}</td>
+                    <td>${f.risk_score != null ? Number(f.risk_score).toFixed(2) : '0.00'}</td>
+                    <td style="font-size:11px;color:var(--muted);max-width:200px;" title="${(f.justification || '').replace(/"/g, '&quot;')}">${(f.justification || '—').slice(0, 40)}${(f.justification && f.justification.length > 40) ? '…' : ''}</td>
                 </tr>
             `).join('');
 
-            // Генерируем иконки файлов
-            generateFileReports(data.project_files || []);
+            // Risk bar
+            const total = (rs.Critical || 0) + (rs.High || 0) + (rs.Medium || 0) + (rs.Low || 0);
+            const riskBarCard = document.getElementById('riskBarCard');
+            if (total > 0) {
+                riskBarCard.classList.remove('hidden');
+                document.getElementById('barCritical').style.width = (100 * (rs.Critical || 0) / total) + '%';
+                document.getElementById('barHigh').style.width = (100 * (rs.High || 0) / total) + '%';
+                document.getElementById('barMedium').style.width = (100 * (rs.Medium || 0) / total) + '%';
+                document.getElementById('barLow').style.width = (100 * (rs.Low || 0) / total) + '%';
+            } else {
+                riskBarCard.classList.add('hidden');
+            }
+
+            // Entropy summary
+            const entropies = findings.filter(f => f.entropy != null).map(f => Number(f.entropy));
+            const entropyCard = document.getElementById('entropyCard');
+            if (entropies.length > 0) {
+                entropyCard.classList.remove('hidden');
+                const avg = entropies.reduce((a,b) => a+b, 0) / entropies.length;
+                document.getElementById('entropyAvg').textContent = avg.toFixed(2);
+                const buckets = [3.5, 4, 4.5, 5, 5.5, 6];
+                const counts = buckets.map((b, i) => {
+                    const lo = i === 0 ? 0 : buckets[i-1];
+                    return entropies.filter(e => e >= lo && e < b).length;
+                });
+                const maxC = Math.max(1, ...counts);
+                document.getElementById('entropyBuckets').innerHTML = buckets.map((b, i) =>
+                    '<div class="entropy-bucket" style="height:' + (20 + 60 * counts[i] / maxC) + 'px" title="' + (i ? buckets[i-1].toFixed(1) : '0') + '–' + b.toFixed(1) + '">' + counts[i] + '<span>' + (i ? buckets[i-1].toFixed(1) : '0') + '-' + b.toFixed(1) + '</span></div>'
+                ).join('');
+            } else {
+                entropyCard.classList.add('hidden');
+            }
+
+            // File grid with per-file count
+            generateFileReports(data.project_files || [], findings);
+
+            // Embedding stats (optional)
+            const embCard = document.getElementById('embeddingCard');
+            fetch('/api/scan/embedding-stats?path=' + encodeURIComponent(path))
+                .then(r => r.json())
+                .then(st => {
+                    if (st.total_chunks > 0) {
+                        embCard.classList.remove('hidden');
+                        document.getElementById('embeddingTotal').textContent = st.total_chunks;
+                        document.getElementById('embeddingNote').textContent = 'Чанки по файлам см. в полном отчёте.';
+                    } else {
+                        embCard.classList.add('hidden');
+                    }
+                })
+                .catch(() => embCard.classList.add('hidden'));
             
-            status.textContent = `Анализ завершен. Найдено угроз: ${data.findings.length}.`;
+            status.textContent = `Анализ завершен. Найдено угроз: ${findings.length}.`;
         })
         .catch(err => {
             status.textContent = 'Ошибка: ' + err.message;

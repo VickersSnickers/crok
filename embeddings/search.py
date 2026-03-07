@@ -87,14 +87,14 @@ def save_chunk(filepath: str, text: str, line: int) -> str:
         return f"Error saving memory: {str(e)}"
 
 
-def recall(query: str) -> RecallResult:
+def recall(query: str, limit: int = 3) -> RecallResult:
     try:
         logger.info(f"tool call recall_memory")
         vector = model.get_text_embedding(query)
         search_result = client.query_points(
             collection_name=COLLECTION_NAME,
             query=vector,
-            limit=3,
+            limit=limit,
             with_payload=True
         )
 
@@ -110,6 +110,49 @@ def recall(query: str) -> RecallResult:
 
     except Exception as e:
         return RecallResult(query=query, error=str(e))
+
+
+# Эталонные запросы для поиска фрагментов, похожих на секреты/ошибки
+DEFAULT_SECRET_LIKE_QUERIES = [
+    "hardcoded secret password API key credential token",
+    "password credential secret key in source code",
+    "API key token authentication secret",
+    "error exception stack trace debug message",
+]
+
+
+def recall_similar_to_secrets(
+    file_path: str,
+    queries: list[str] | None = None,
+    limit_per_query: int = 15,
+    score_threshold: float = 0.5,
+) -> list[RecallMatch]:
+    """
+    Ищет в индексе чанки из файла file_path, семантически похожие на эталонные запросы
+    (секреты, пароли, ошибки). Возвращает дедуплицированный список по (file, line).
+    """
+    queries = queries or DEFAULT_SECRET_LIKE_QUERIES
+    file_path = os.path.normpath(os.path.abspath(file_path))
+    seen: dict[tuple[str, int], RecallMatch] = {}  # (file, line) -> best match
+
+    for q in queries:
+        result = recall(q, limit=limit_per_query)
+        if result.error:
+            logger.warning(f"recall_similar_to_secrets: recall failed for query {q!r}: {result.error}")
+            continue
+        for m in result.matches:
+            if m.score < score_threshold:
+                continue
+            path = (m.payload or {}).get("file") or ""
+            path = os.path.normpath(os.path.abspath(path))
+            if path != file_path:
+                continue
+            line = (m.payload or {}).get("line") or 0
+            key = (path, line)
+            if key not in seen or seen[key].score < m.score:
+                seen[key] = m
+
+    return list(seen.values())
 
 def _read_file_with_sliding_window(file_path, window_size=10, step=6):
     """
@@ -146,3 +189,38 @@ def _read_file_with_sliding_window(file_path, window_size=10, step=6):
 def read_embedding(file_path: str):
     for start_num, window in _read_file_with_sliding_window(file_path):
         save_chunk(filepath=file_path, text=str(window), line=start_num)
+
+
+def chunk_counts_by_file(repo_root: str) -> dict[str, int]:
+    """
+    Return chunk counts per file for points whose payload["file"] is under repo_root.
+    Uses Qdrant scroll; returns {} on error or if Qdrant is unavailable.
+    """
+    repo_root = os.path.normpath(os.path.abspath(repo_root))
+    counts: dict[str, int] = {}
+    try:
+        offset = None
+        while True:
+            result, offset = client.scroll(
+                collection_name=COLLECTION_NAME,
+                limit=200,
+                offset=offset,
+                with_payload=True,
+                with_vectors=False,
+            )
+            for point in result:
+                path = (point.payload or {}).get("file") or ""
+                path = os.path.normpath(os.path.abspath(path))
+                if not path.startswith(repo_root):
+                    continue
+                try:
+                    rel = os.path.relpath(path, repo_root)
+                except ValueError:
+                    rel = path
+                counts[rel] = counts.get(rel, 0) + 1
+            if offset is None:
+                break
+    except Exception as e:
+        logger.warning(f"chunk_counts_by_file failed: {e}")
+        return {}
+    return counts

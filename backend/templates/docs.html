@@ -2,61 +2,92 @@
 <html lang="ru">
 <head>
     <meta charset="UTF-8">
-    <title>Отчет: {{ title }} - CROC Security</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Отчет: {{ title }} — CROK Security</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600&display=swap" rel="stylesheet">
     <style>
-        :root { --croc-green: #28a745; --dark: #212529; }
-        body { font-family: Inter, sans-serif; margin: 0; background: #f8fbf8; color: #212529; padding: 40px; }
+        :root {
+            --black: #0d0d0d;
+            --dark: #1a1a1a;
+            --white: #ffffff;
+            --muted: #6b7280;
+            --border: #e5e7eb;
+            --bg: #f5f5f5;
+            --toxic-green: #22c55e;
+            --toxic-dim: rgba(34, 197, 94, 0.15);
+            --toxic-border: rgba(34, 197, 94, 0.4);
+            --green-strong: rgba(34, 197, 94, 0.9);
+            --green-low: rgba(34, 197, 94, 0.35);
+            --green-mid: rgba(34, 197, 94, 0.6);
+        }
+        body { font-family: 'Outfit', -apple-system, sans-serif; margin: 0; background: var(--bg); color: var(--dark); padding: 40px; }
         .container { max-width: 1100px; margin: 0 auto; }
-        .card { background: white; padding: 25px; border-radius: 12px; box-shadow: 0 6px 20px rgba(0,0,0,0.06); margin-bottom: 20px; }
-        
-        /* Копируем стили аналитики из index.html */
+        .card { background: var(--white); padding: 25px; border-radius: 12px; box-shadow: 0 2px 12px rgba(0,0,0,0.06); margin-bottom: 20px; border: 1px solid var(--border); }
         .risk-summary { display: grid; grid-template-columns: repeat(4, minmax(120px, 1fr)); gap: 12px; margin: 20px 0; }
-        .risk-chip { border-radius: 8px; padding: 12px; color: white; font-weight: bold; text-align: center; }
-        .risk-critical { background: #dc3545; }
-        .risk-high { background: #fd7e14; }
-        .risk-medium { background: #ffc107; color: #212529; }
-        .risk-low { background: #28a745; }
-
+        .risk-chip { border-radius: 8px; padding: 12px; color: var(--white); font-weight: bold; text-align: center; border: 1px solid transparent; }
+        .risk-critical { background: var(--green-strong); }
+        .risk-high { background: var(--green-mid); }
+        .risk-medium { background: var(--green-low); color: var(--dark); }
+        .risk-low { background: var(--toxic-dim); color: var(--dark); border-color: var(--toxic-border); }
         table { width: 100%; border-collapse: collapse; margin-top: 20px; }
-        th, td { padding: 12px; border-bottom: 1px solid #eee; text-align: left; }
-        .btn-back { display: inline-block; background: var(--dark); color: white; padding: 10px 20px; border-radius: 8px; text-decoration: none; margin-bottom: 20px; }
+        th, td { padding: 12px; border-bottom: 1px solid var(--border); text-align: left; }
+        th { color: var(--muted); font-size: 13px; text-transform: uppercase; }
+        .btn-back { display: inline-flex; align-items: center; background: var(--black); color: var(--white); padding: 10px 20px; border-radius: 8px; text-decoration: none; margin-bottom: 20px; font-weight: 500; }
+        .btn-back:hover { background: var(--dark); }
+        .justification { font-size: 12px; color: var(--muted); max-width: 320px; }
+        .remediation { font-size: 12px; color: var(--muted); font-style: italic; }
     </style>
 </head>
 <body>
 <div class="container">
-    <a href="javascript:window.close()" class="btn-back">← Закрыть отчет</a>
-    
+    <a href="/{% if scan_path %}?path={{ scan_path | urlencode }}{% endif %}" class="btn-back">← Назад к сканированию</a>
+
     <div class="card">
         <h1>Файл: {{ title }}</h1>
-        <p style="color: #666;">Полный путь: {{ full_path }}</p>
+        <p style="color: var(--muted);">Полный путь: {{ full_path or title }}</p>
 
+        {% if risk_summary is defined and risk_summary %}
         <div class="risk-summary">
-            <div class="risk-chip risk-critical">Critical: {{ risk_summary.Critical }}</div>
-            <div class="risk-chip risk-high">High: {{ risk_summary.High }}</div>
-            <div class="risk-chip risk-medium">Medium: {{ risk_summary.Medium }}</div>
-            <div class="risk-chip risk-low">Low: {{ risk_summary.Low }}</div>
+            <div class="risk-chip risk-critical">Critical: {{ risk_summary.Critical | default(0) }}</div>
+            <div class="risk-chip risk-high">High: {{ risk_summary.High | default(0) }}</div>
+            <div class="risk-chip risk-medium">Medium: {{ risk_summary.Medium | default(0) }}</div>
+            <div class="risk-chip risk-low">Low: {{ risk_summary.Low | default(0) }}</div>
         </div>
+        {% endif %}
 
+        {% set flist = findings | default([]) %}
+        {% if flist %}
         <table>
             <thead>
                 <tr>
                     <th>Строка</th>
-                    <th>Тип уязвимости</th>
+                    <th>Тип</th>
+                    <th>Энтропия</th>
                     <th>Риск</th>
                     <th>Score</th>
+                    <th>Обоснование</th>
+                    <th>Рекомендация</th>
                 </tr>
             </thead>
             <tbody>
-                {% for f in findings %}
+                {% for f in flist %}
                 <tr>
                     <td>{{ f.line }}</td>
                     <td><b>{{ f.type }}</b></td>
+                    <td>{{ "%.2f"|format(f.entropy) if f.entropy is defined else "—" }}</td>
                     <td>{{ f.risk_level }}</td>
-                    <td>{{ f.risk_score|round(2) }}</td>
+                    <td>{{ "%.2f"|format(f.risk_score) if f.risk_score is defined else "—" }}</td>
+                    <td class="justification">{{ f.justification or "—" }}</td>
+                    <td class="remediation">{{ (f.remediation_steps or "—")[:80] }}{% if f.remediation_steps and f.remediation_steps|length > 80 %}…{% endif %}</td>
                 </tr>
                 {% endfor %}
             </tbody>
         </table>
+        {% else %}
+        <p style="color: var(--muted);">Нет находок по этому файлу.</p>
+        {% endif %}
     </div>
 </div>
 </body>

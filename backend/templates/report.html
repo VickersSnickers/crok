@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Полный отчёт — CROK Security</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --black: #0d0d0d;
+            --dark: #1a1a1a;
+            --white: #ffffff;
+            --muted: #6b7280;
+            --border: #e5e7eb;
+            --bg: #f5f5f5;
+            --toxic-green: #22c55e;
+            --toxic-dim: rgba(34, 197, 94, 0.15);
+            --toxic-border: rgba(34, 197, 94, 0.4);
+            --green-strong: rgba(34, 197, 94, 0.9);
+            --green-low: rgba(34, 197, 94, 0.35);
+            --green-mid: rgba(34, 197, 94, 0.6);
+        }
+        body { font-family: 'Outfit', -apple-system, sans-serif; margin: 0; background: var(--bg); color: var(--dark); padding: 32px; }
+        .container { max-width: 1200px; margin: 0 auto; }
+        .card { background: var(--white); padding: 24px; border-radius: 12px; box-shadow: 0 2px 12px rgba(0,0,0,0.06); margin-bottom: 24px; border: 1px solid var(--border); }
+        .btn-back { display: inline-flex; align-items: center; background: var(--black); color: var(--white); padding: 10px 20px; border-radius: 8px; text-decoration: none; margin-bottom: 20px; font-weight: 500; }
+        .btn-back:hover { background: var(--dark); }
+        .risk-summary { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin: 20px 0; }
+        .risk-chip { border-radius: 8px; padding: 12px; color: var(--white); font-weight: bold; text-align: center; border: 1px solid transparent; }
+        .risk-critical { background: var(--green-strong); }
+        .risk-high { background: var(--green-mid); }
+        .risk-medium { background: var(--green-low); color: var(--dark); }
+        .risk-low { background: var(--toxic-dim); color: var(--dark); border-color: var(--toxic-border); }
+        .risk-bar-track { display: flex; height: 20px; border-radius: 8px; overflow: hidden; background: var(--border); margin: 10px 0 24px; }
+        .risk-bar { transition: width 0.3s; min-width: 0; }
+        .risk-bar-crit { background: var(--green-strong); }
+        .risk-bar-high { background: var(--green-mid); }
+        .risk-bar-mid { background: var(--green-low); }
+        .risk-bar-low { background: var(--toxic-dim); border: 1px solid var(--toxic-border); }
+        .card-subtitle { font-size: 14px; color: var(--muted); margin: 16px 0 8px; font-weight: 600; }
+        .entropy-avg { font-size: 14px; margin: 0 0 12px; }
+        .entropy-buckets { display: flex; gap: 8px; align-items: flex-end; flex-wrap: wrap; }
+        .entropy-bucket { width: 40px; background: var(--toxic-dim); border: 1px solid var(--toxic-border); border-radius: 4px; text-align: center; font-size: 10px; color: var(--dark); }
+        .entropy-bucket span { display: block; margin-top: 4px; }
+        table { width: 100%; border-collapse: collapse; margin-top: 16px; font-size: 13px; }
+        th, td { padding: 10px; border-bottom: 1px solid var(--border); text-align: left; }
+        th { color: var(--muted); font-size: 12px; text-transform: uppercase; }
+        .remediation-cell { font-size: 11px; color: var(--muted); max-width: 220px; }
+    </style>
+</head>
+<body>
+<div class="container">
+    <a href="/{% if scan_path %}?path={{ scan_path | urlencode }}{% endif %}" class="btn-back">← Назад к сканированию</a>
+    <a href="/api/report/export" class="btn-back" style="margin-left: 8px;">Скачать .txt</a>
+
+    <div class="card">
+        <h1>Полный отчёт</h1>
+        <p style="color: var(--muted);">Дата: {{ scan.date }} | Путь: {{ scan.path }} | Находок: {{ scan.found }}</p>
+
+        <div class="card-subtitle">Распределение по уровням риска</div>
+        <div class="risk-summary">
+            <div class="risk-chip risk-critical">Critical: {{ risk_summary.Critical | default(0) }}</div>
+            <div class="risk-chip risk-high">High: {{ risk_summary.High | default(0) }}</div>
+            <div class="risk-chip risk-medium">Medium: {{ risk_summary.Medium | default(0) }}</div>
+            <div class="risk-chip risk-low">Low: {{ risk_summary.Low | default(0) }}</div>
+        </div>
+        {% set total = (risk_summary.Critical or 0) + (risk_summary.High or 0) + (risk_summary.Medium or 0) + (risk_summary.Low or 0) %}
+        {% if total > 0 %}
+        <div class="risk-bar-track">
+            <div class="risk-bar risk-bar-crit" style="width: {{ 100 * (risk_summary.Critical or 0) / total }}%"></div>
+            <div class="risk-bar risk-bar-high" style="width: {{ 100 * (risk_summary.High or 0) / total }}%"></div>
+            <div class="risk-bar risk-bar-mid" style="width: {{ 100 * (risk_summary.Medium or 0) / total }}%"></div>
+            <div class="risk-bar risk-bar-low" style="width: {{ 100 * (risk_summary.Low or 0) / total }}%"></div>
+        </div>
+        {% endif %}
+
+        <div class="card-subtitle">Энтропия</div>
+        {% if avg_entropy is not none %}
+        <p class="entropy-avg">Средняя энтропия находок: <strong>{{ "%.2f"|format(avg_entropy) }}</strong></p>
+        <div class="entropy-buckets">
+            {% for b in entropy_buckets %}
+            <div class="entropy-bucket" style="height: {{ 20 + (b.count * 50) }}px" title="{{ b.low }}–{{ b.high }}">{{ b.count }}<span>{{ "%.1f"|format(b.low) }}-{{ "%.1f"|format(b.high) }}</span></div>
+            {% endfor %}
+        </div>
+        {% else %}
+        <p style="color: var(--muted);">Нет данных по энтропии.</p>
+        {% endif %}
+
+        {% if total_chunks and total_chunks > 0 %}
+        <div class="card-subtitle" style="margin-top: 24px;">Семантический индекс (чанки по файлам)</div>
+        <p style="font-size: 14px; color: var(--muted);">Всего чанков: <strong>{{ total_chunks }}</strong></p>
+        <table style="margin-top: 8px;">
+            <thead>
+                <tr><th>Файл</th><th>Чанков</th></tr>
+            </thead>
+            <tbody>
+                {% for path, count in chunks_sorted %}
+                <tr><td style="font-size: 11px;">{{ path }}</td><td>{{ count }}</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        {% endif %}
+    </div>
+
+    <div class="card">
+        <h3>Все находки</h3>
+        <table>
+            <thead>
+                <tr>
+                    <th>Файл</th>
+                    <th>Строка</th>
+                    <th>Тип</th>
+                    <th>Энтропия</th>
+                    <th>Риск</th>
+                    <th>Score</th>
+                    <th>Обоснование</th>
+                    <th>Рекомендация</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for f in details %}
+                <tr>
+                    <td style="font-size: 11px;">{{ f.file }}</td>
+                    <td>{{ f.line }}</td>
+                    <td><b>{{ f.type }}</b></td>
+                    <td>{{ "%.2f"|format(f.entropy) if f.entropy is defined and f.entropy is not none else "—" }}</td>
+                    <td>{{ f.risk_level }}</td>
+                    <td>{{ "%.2f"|format(f.risk_score) if f.risk_score is defined else "—" }}</td>
+                    <td class="remediation-cell">{{ (f.justification or "—")[:80] }}{% if f.justification and f.justification|length > 80 %}…{% endif %}</td>
+                    <td class="remediation-cell">{{ (f.remediation_steps or "—")[:80] }}{% if f.remediation_steps and f.remediation_steps|length > 80 %}…{% endif %}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+</body>
+</html>
