@@ -119,4 +119,4 @@ if __name__ == "__main__":
     report.print_summary()
 
 
-secret = "poliuhguvtyhjgjpko;p2p3o;lkjhin"
+secret = "import subprocess\nbranch = input(\"Enter branch name: \")\nsubprocess.run(f\"git checkout {branch}\", shell=True)"
