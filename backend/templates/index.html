@@ -15,6 +15,12 @@
         .hidden { display: none !important; }
         .sidebar-footer { padding: 20px; background: #1a1d20; border-top: 1px solid #333; }
         .docs-select { width: 100%; padding: 10px; background: #333; color: var(--croc-green); border: 1px solid var(--croc-green); border-radius: 4px; }
+        .risk-summary { display: grid; grid-template-columns: repeat(4, minmax(120px, 1fr)); gap: 12px; margin: 12px 0 4px; }
+        .risk-chip { border-radius: 8px; padding: 10px 12px; color: white; font-weight: bold; }
+        .risk-critical { background: #dc3545; }
+        .risk-high { background: #fd7e14; }
+        .risk-medium { background: #ffc107; color: #212529; }
+        .risk-low { background: #28a745; }
         table { width: 100%; border-collapse: collapse; margin-top: 20px; }
         th, td { padding: 12px; border-bottom: 1px solid #eee; text-align: left; }
     </style>
@@ -24,8 +30,8 @@
 <div class="sidebar">
     <div class="nav-group">
         <h2 style="padding: 0 20px; color: var(--croc-green);">CROC Security</h2>
-        <button class="nav-btn active" onclick="showSection('scanSection', this)">🔍 Сканирование</button>
-        <button class="nav-btn" onclick="showSection('historySection', this)">📜 История</button>
+        <button class="nav-btn active" onclick="showSection('scanSection', this)">Сканирование</button>
+        <button class="nav-btn" onclick="showSection('historySection', this)">История</button>
     </div>
 
     <div class="sidebar-footer">
@@ -50,8 +56,14 @@
                 <h3>Найдено</h3>
                 <button class="btn-main" style="background:#444" onclick="location.href='/api/report/export'">Отчет</button>
             </div>
+            <div class="risk-summary">
+                <div class="risk-chip risk-critical">Critical: <span id="riskCritical">0</span></div>
+                <div class="risk-chip risk-high">High: <span id="riskHigh">0</span></div>
+                <div class="risk-chip risk-medium">Medium: <span id="riskMedium">0</span></div>
+                <div class="risk-chip risk-low">Low: <span id="riskLow">0</span></div>
+            </div>
             <table id="resTable">
-                <thead><tr><th>Файл</th><th>Тип</th></tr></thead>
+                <thead><tr><th>Файл</th><th>Строка</th><th>Тип</th><th>Риск</th><th>Score</th></tr></thead>
                 <tbody id="resBody"></tbody>
             </table>
         </div>
@@ -89,7 +101,13 @@
             body: JSON.stringify({path: path})
         }).then(r => r.json()).then(data => {
             document.getElementById('resultsCard').classList.remove('hidden');
-            document.getElementById('resBody').innerHTML = data.findings.map(f => `<tr><td>${f.file}</td><td>${f.type}</td></tr>`).join('');
+            const summary = data.risk_summary || {};
+            document.getElementById('riskCritical').textContent = summary.Critical || 0;
+            document.getElementById('riskHigh').textContent = summary.High || 0;
+            document.getElementById('riskMedium').textContent = summary.Medium || 0;
+            document.getElementById('riskLow').textContent = summary.Low || 0;
+            document.getElementById('resBody').innerHTML = data.findings.map(f => 
+            `<tr><td>${f.file || ''}</td><td>${f.line || ''}</td><td>${f.type || ''}</td><td>${f.risk_level || ''}</td><td>${f.risk_score || ''}</td></tr>`).join('');
         });
     }
 </script>
