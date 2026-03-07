@@ -4,16 +4,8 @@ run entropy scan on file content at that commit, filter findings to added lines 
 score and count; aggregate by author.
 """
 
-import os
-import sys
-
-# Ensure project root (parent of crok) is on path for "from crok.entropy import ..."
-_root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-if _root not in sys.path:
-    sys.path.insert(0, _root)
-
-from crok.entropy import Eresult
-from crok.risk_scorer.scorer import score_entropy_result
+from entropy.entropy import Eresult
+from risk_scorer.scorer import score_entropy_result
 
 from .git_commits import (
     get_repo_root,

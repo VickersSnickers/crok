@@ -6,13 +6,11 @@
 
 import argparse
 import os
-import sys
 
-sys.path.append(os.path.join(os.path.dirname(__file__), '..'))
-from entropy import Eresult
+from embeddings.search import read_embedding, recall_similar_to_secrets
+from entropy.entropy import Eresult
 from risk_scorer import score_entropy_result, score_many
 from risk_scorer.models import Match
-from embeddings.search import read_embedding, recall_similar_to_secrets
 
 
 DEFAULT_TEXT_EXTENSIONS = {
@@ -202,4 +200,4 @@ def main(argv: list[str] | None = None) -> int:
     return 1 if findings else 0
 
 if __name__ == "__main__":
-    sys.exit(main())
+    raise SystemExit(main())
