@@ -35,13 +35,21 @@ def start_scan():
     if not path: return jsonify({"error": "No path"}), 400
     
     results = run_scan(path)
+    risk_summary = {
+        "Critical": sum(1 for r in results if r.get("risk_level") == "Critical"),
+        "High": sum(1 for r in results if r.get("risk_level") == "High"),
+        "Medium": sum(1 for r in results if r.get("risk_level") == "Medium"),
+        "Low": sum(1 for r in results if r.get("risk_level") == "Low"),
+    }
+
     scan_history.append({
         "date": datetime.datetime.now().strftime("%Y-%m-%d %H:%M"),
         "path": path,
         "found": len(results),
-        "details": results
+        "risk_summary": risk_summary,
+        "details": results,
     })
-    return jsonify({"findings": results})
+    return jsonify({"findings": results, "risk_summary": risk_summary})
 
 @app.route('/api/history')
 def get_history():
@@ -58,9 +66,21 @@ def export_report():
         f"Found : {last['found']}",
         "",
     ]
+    if last.get("risk_summary"):
+        lines.extend([
+            "Risk summary:",
+            f"  Critical: {last['risk_summary'].get('Critical', 0)}",
+            f"  High    : {last['risk_summary'].get('High', 0)}",
+            f"  Medium  : {last['risk_summary'].get('Medium', 0)}",
+            f"  Low     : {last['risk_summary'].get('Low', 0)}",
+            "",
+        ])
+
     for f in last.get('details', []):
         lines.append(
-            f"  [{f.get('type','?')}] {f.get('file','')}:{f.get('line','?')} — {f.get('match', f.get('token',''))}"
+            f"  [{f.get('type','?')}] {f.get('file','')}:{f.get('line','?')} — "
+            f"{f.get('match', f.get('token',''))} | "
+            f"risk={f.get('risk_level', '?')} ({f.get('risk_score', 0):.2f})"
         )
 
     mem = io.BytesIO("\n".join(lines).encode("utf-8"))
