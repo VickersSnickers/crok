@@ -1,0 +1,5 @@
+# CPU-only runtime deps for Docker (no torch / llama-index / sentence-transformers)
+flask>=3.0.0
+numpy>=1.26.0
+pyyaml>=6.0.1
+qdrant-client>=1.7.0

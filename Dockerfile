@@ -1,30 +1,22 @@
-FROM python:3.11-slim
+# CPU-only image: no CUDA/torch/llama-index/sentence-transformers
+FROM python:3.13-slim
 
 WORKDIR /app
 
-# Install uv
+# Install uv and increase timeout for slow/unstable networks
 RUN pip install --no-cache-dir uv
+ENV UV_HTTP_TIMEOUT=300
 
-# Copy dependency files first for better caching
-COPY pyproject.toml uv.lock* ./
-
-# Install dependencies using uv
-RUN if [ -f uv.lock ]; then \
-        uv sync --frozen; \
-    else \
-        uv pip install -e .; \
-    fi
+# CPU-only runtime deps (no torch, no nvidia-*)
+COPY requirements-docker.txt .
+RUN uv pip install --system -r requirements-docker.txt
 
 # Copy application code
 COPY . .
 
-# Set environment variables
 ENV PYTHONUNBUFFERED=1
 ENV FLASK_APP=backend/app.py
 ENV FLASK_ENV=production
-
-# Expose Flask port
 EXPOSE 5000
 
-# Run the application
 CMD ["python", "backend/app.py"]
