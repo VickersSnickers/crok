@@ -18,9 +18,11 @@ def collect_project_files(root_path):
     if not root.is_dir():
         return []
 
+    skip = ('.git', '.idea', '.venv', 'venv', 'env', '__pycache__')
+
     files = []
     for file_path in root.rglob('*'):
-        if file_path.is_file() and not any(part.startswith(('.', '__pycache'))  for part in file_path.parts):
+        if file_path.is_file() and not any(part.startswith(skip)  for part in file_path.parts):
             rel_path = file_path.relative_to(root).as_posix()
             files.append(rel_path)
 
