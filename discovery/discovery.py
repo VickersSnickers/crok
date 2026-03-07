@@ -11,6 +11,7 @@ import sys
 sys.path.append(os.path.join(os.path.dirname(__file__), '..'))
 from entropy import Eresult
 from risk_scorer import score_entropy_result
+from embeddings.search import read_embedding
 
 
 DEFAULT_TEXT_EXTENSIONS = {
@@ -30,7 +31,7 @@ DEFAULT_TEXT_EXTENSIONS = {
 SKIP_DIRS = {
     ".git", ".hg", ".svn",
     "node_modules", "__pycache__", ".mypy_cache", ".pytest_cache",
-    "venv", ".venv", "env", ".env",
+    "venv", ".venv", "env", ".env", "models",
     "dist", "build", ".next", ".nuxt",
 }
 
@@ -91,6 +92,8 @@ def scan(repo_root: str, extensions: set[str]) -> list[dict]:
 
         total_files += 1
         print(f"  [анализ]    {rel_path}")
+
+        read_embedding(filepath)
 
         result = Eresult().scan(filepath)
         if result is None:

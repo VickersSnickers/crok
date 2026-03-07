@@ -4,10 +4,25 @@ import logging
 from typing import List
 import qdrant_client
 from qdrant_client.http import models
-from src.embedding import model
 from llama_index.core import Settings
 from llama_index.core.node_parser import SentenceSplitter
 from llama_index.embeddings.huggingface import HuggingFaceEmbedding
+from dataclasses import dataclass, field
+
+@dataclass
+class RecallMatch:
+    score: float
+    payload: dict
+
+@dataclass
+class RecallResult:
+    query: str
+    matches: list[RecallMatch] = field(default_factory=list)
+    error: str | None = None
+
+    @property
+    def found(self) -> bool:
+        return len(self.matches) > 0
 
 logger = logging.getLogger(__name__)
 
@@ -17,8 +32,8 @@ Settings.embed_model = model
 
 try:
     client = qdrant_client.QdrantClient(
-        host=os.getenv("DATABASE_URL"), 
-        port=os.getenv("DATABASE_PORT")
+        host="127.0.0.1", 
+        port="6333"
     )
 except Exception as e:
     logger.error(f"Failed to init Qdrant client: {e}")
@@ -72,14 +87,7 @@ def save_chunk(filepath: str, text: str, line: int) -> str:
         return f"Error saving memory: {str(e)}"
 
 
-def recall(query: str) -> List[str]:
-    """
-    Useful for retrieving relevant memories or past context based on a query.
-    Input should be a specific search query string. Returns top 3 matches.
-
-    Args:
-        query: str to query
-    """
+def recall(query: str) -> RecallResult:
     try:
         logger.info(f"tool call recall_memory")
         vector = model.get_text_embedding(query)
@@ -89,14 +97,19 @@ def recall(query: str) -> List[str]:
             limit=3,
             with_payload=True
         )
-        memories = str(search_result)
-        
-        if not memories:
-            return ["No relevant entries found."]
-            
-        return memories
+
+        matches = [
+            RecallMatch(
+                score=point.score,
+                payload=point.payload,
+            )
+            for point in search_result.points
+        ]
+
+        return RecallResult(query=query, matches=matches)
+
     except Exception as e:
-        return [f"Error retrieving: {str(e)}"]
+        return RecallResult(query=query, error=str(e))
 
 def _read_file_with_sliding_window(file_path, window_size=10, step=6):
     """
